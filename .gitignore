@@ -25,3 +25,5 @@ examples/browser/public/fixtures/
 *.local
 id.json
 
+.vercel
+.env*
