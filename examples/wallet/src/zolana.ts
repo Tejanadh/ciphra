@@ -67,6 +67,7 @@ import {
   type TransactionPartialSigner,
 } from "@solana/kit";
 import { ed25519 } from "@noble/curves/ed25519.js";
+import { WasmFactory, hasWasmSimd } from "@lightprotocol/hasher.rs";
 import { SprWebProver, type Measurement } from "@heliuslabs/spr-web-prover";
 import { signConnectedWalletMessage, type WalletSessionUnlock } from "./burner.js";
 import { deployments, remoteProverConfig, sprEndpoints } from "./deployments";
@@ -203,6 +204,53 @@ function wipe(bytes: Uint8Array): void {
   bytes.fill(0);
 }
 
+const simdHasherWasm = new URL(
+  "../../../node_modules/@lightprotocol/hasher.rs/dist/hasher_wasm_simd_bg.wasm",
+  import.meta.url,
+);
+const scalarHasherWasm = new URL(
+  "../../../node_modules/@lightprotocol/hasher.rs/dist/light_wasm_hasher_bg.wasm",
+  import.meta.url,
+);
+
+/** Lets the browser paint between the desk's network steps. */
+function yieldToMain(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+/**
+ * Compiles the Poseidon module in a worker.
+ * The page instantiates that module so later hashes stay synchronous.
+ */
+function preparePoseidon(): Promise<void> {
+  const simd = hasWasmSimd();
+  const url = simd ? simdHasherWasm : scalarHasherWasm;
+  const fallback = () => WasmFactory.loadHasher().then(() => undefined);
+  if (typeof Worker === "undefined" || typeof WebAssembly.compileStreaming !== "function") return fallback();
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./poseidon-compile.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = (event: MessageEvent<WebAssembly.Module | { error: string }>) => {
+      worker.terminate();
+      const data = event.data;
+      if (typeof data === "object" && data !== null && "error" in data) {
+        void fallback().then(() => resolve(), reject);
+        return;
+      }
+      const wasm = simd
+        ? { simd: data, sisd: scalarHasherWasm }
+        : { simd: simdHasherWasm, sisd: data };
+      void WasmFactory.loadHasher({ simd, wasm }).then(() => resolve(), reject);
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      void fallback().then(() => resolve(), reject);
+    };
+    worker.postMessage(url.href);
+  });
+}
+
 /**
  * Derives shielded keys with `LocalKeys.fromDerivationSeed`.
  * A 32-byte local key signs `ed25519DerivationMessage` here.
@@ -212,6 +260,8 @@ export async function openSession(
   material: Uint8Array | WalletSessionUnlock,
   onMeasurement: (m: Measurement) => void,
 ): Promise<Session> {
+  await preparePoseidon();
+  await yieldToMain();
   const prover = new SprWebProver({
     proverUrl: endpoints.proverUrl,
     onMeasurement,
@@ -273,9 +323,11 @@ export async function snapshot(session: Session, requireSlot?: bigint): Promise<
     fetchUserRecord({ rpc: client, owner }),
   ]);
   const registered = record !== undefined;
+  await yieldToMain();
   if (registered) {
     await syncWallet({ client, wallet, keys, config: requireSlot === undefined ? {} : { requireSlot } });
   }
+  await yieldToMain();
 
   // Backfill asset registry so SPL mints (USDC) are recognized locally
   await backfillAssetRegistry(wallet, client).catch(() => 0);

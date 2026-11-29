@@ -31,7 +31,8 @@ export interface ProofValue {
 }
 
 export interface Runtime {
-  default(): Promise<unknown>;
+  /** Pass a module already compiled in this worker to skip a second buffered compile. */
+  default(input?: { module: WebAssembly.Module }): Promise<unknown>;
   /**
    * Requests WebGPU; keys loaded after it prove their MSMs and quotient there.
    * False without WebGPU.

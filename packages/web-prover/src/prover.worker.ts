@@ -18,6 +18,7 @@
 import type { WorkerRequest, WorkerResponse } from "./wasm-prover.js";
 import { operationError, WasmProverError } from "./errors.js";
 import { decodeKey } from "./key-decoders.js";
+import { automaticProvingThreads } from "./proving-threads.js";
 import {
   importSingleRuntime,
   importThreadedRuntime,
@@ -68,6 +69,30 @@ const threadPoolTimeoutMs = 30_000;
 /** Magic of a cached raw key (`zopro-raw-3`); those skip worker decompression. */
 const rawKeyMagic = new TextEncoder().encode("zopro-raw3\0\0\0\0\0\0");
 
+const threadedWasmUrl = new URL("./runtime/threads/zopro_spr_bg.wasm", import.meta.url);
+const singleWasmUrl = new URL("./runtime/single/zopro_spr_bg.wasm", import.meta.url);
+
+/**
+ * Compile the runtime in this worker with `compileStreaming`.
+ * The glue then instantiates that module. A failed stream falls back to the
+ * glue's own loader so tests and odd hosts still start.
+ */
+async function instantiateRuntime(
+  load: { default: (input?: { module: WebAssembly.Module }) => Promise<unknown> },
+  wasmUrl: URL,
+): Promise<void> {
+  if (typeof WebAssembly.compileStreaming === "function") {
+    try {
+      const compiled = await WebAssembly.compileStreaming(fetch(wasmUrl));
+      await load.default({ module: compiled });
+      return;
+    } catch {
+      // The response was not streamed wasm. The glue fetches it itself.
+    }
+  }
+  await load.default();
+}
+
 async function init(threads: number, gpu: "auto" | "off" | "required" = "auto", budget = 0): Promise<void> {
   if (runtime !== undefined) return;
   if (!Number.isSafeInteger(budget) || budget < 0 || budget > 1024 ** 3)
@@ -82,7 +107,7 @@ async function init(threads: number, gpu: "auto" | "off" | "required" = "auto", 
         "Threaded proving requires cross-origin isolation. Use the Vite server with COOP/COEP headers, or set threads: 0.",
       );
     const module = await importThreadedRuntime();
-    await module.default();
+    await instantiateRuntime(module, threadedWasmUrl);
     await withTimeout(module.initThreadPool(threads), threadPoolTimeoutMs);
     await initGpu(module, gpu);
     runtime = module;
@@ -91,7 +116,7 @@ async function init(threads: number, gpu: "auto" | "off" | "required" = "auto", 
     return;
   }
   const module = await importSingleRuntime();
-  await module.default();
+  await instantiateRuntime(module, singleWasmUrl);
   await initGpu(module, gpu);
   runtime = module;
   pooled = false;
@@ -132,9 +157,7 @@ function isRawKey(key: Uint8Array): boolean {
 
 /** Decoder workers for a key file on the single-thread path. */
 function decoderWorkers(): number {
-  const reported = globalThis.navigator?.hardwareConcurrency;
-  if (reported === undefined || !Number.isFinite(reported) || reported < 1) return 4;
-  return Math.min(8, Math.floor(reported));
+  return automaticProvingThreads();
 }
 
 async function loadKey(

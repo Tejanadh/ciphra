@@ -1,10 +1,12 @@
 /**
- * Starting point for the arithmetic pool, using the browser's available logical
- * processors. Cap large machines at the 18-worker configuration benchmarked by
- * this demo. This is a default, not a measurement of the fastest pool size.
+ * Pool size for the prover worker.
+ * Phones stay at 2 threads. Every other device uses the reported core count,
+ * and never more than 4, so a weak laptop does not start a large Rayon pool.
  */
-export function automaticProvingThreads(reported = globalThis.navigator?.hardwareConcurrency) {
-    if (reported === undefined || !Number.isFinite(reported) || reported < 1)
-        return 4;
-    return Math.min(18, Math.floor(reported));
+const MOBILE_USER_AGENT = /Android|iPhone|iPad|iPod|Mobile/i;
+export function automaticProvingThreads(reported = globalThis.navigator?.hardwareConcurrency, userAgent = globalThis.navigator?.userAgent) {
+    if (userAgent !== undefined && MOBILE_USER_AGENT.test(userAgent))
+        return 2;
+    const cores = reported === undefined || !Number.isFinite(reported) || reported < 1 ? 2 : Math.floor(reported);
+    return Math.min(cores, 4);
 }

@@ -237,6 +237,7 @@ export function App(): React.ReactElement {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [keys, setKeys] = useState("Preparing proving keys…");
+  const [proverReady, setProverReady] = useState(false);
 
   // View state: "landing" (marketing/comparison) vs "app" (live workspace)
   const [viewMode, setViewMode] = useState<"landing" | "app">("landing");
@@ -409,15 +410,27 @@ export function App(): React.ReactElement {
   useEffect(() => {
     if (viewMode !== "app") return;
     let cancelled = false;
-    void openSession(sessionUnlock(network), onMeasurement)
-      .then(async (opened) => {
-        if (cancelled) return;
-        setSession(opened);
-        setState(await snapshot(opened));
-      })
-      .catch((cause: unknown) => setError(String(cause)));
+    setProverReady(false);
+    // Paint the desk before Poseidon compile and the prover worker start.
+    const handle = window.setTimeout(() => {
+      void openSession(sessionUnlock(network), onMeasurement)
+        .then(async (opened) => {
+          if (cancelled) return;
+          setSession(opened);
+          void opened.prover.start().then(
+            () => { if (!cancelled) setProverReady(true); },
+            () => { if (!cancelled) setProverReady(false); },
+          );
+          const snap = await snapshot(opened);
+          if (!cancelled) setState(snap);
+        })
+        .catch((cause: unknown) => {
+          if (!cancelled) setError(String(cause));
+        });
+    }, 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(handle);
     };
   }, [onMeasurement, sessionEpoch, viewMode]);
 
@@ -528,7 +541,7 @@ export function App(): React.ReactElement {
 
   // Execute Batch Payroll with 4-stage stepper
   const handleExecutePayroll = async () => {
-    if (!session || busy) return;
+    if (!session || busy || !proverReady) return;
     const validRecipients = contractors.filter(
       (c) => isAddress(c.recipient) && (c.amountSol ?? c.amount ?? 0) > 0
     );
@@ -1363,8 +1376,8 @@ export function App(): React.ReactElement {
             </div>
   );
 
-  // Loading state
-  if (session === undefined || state === undefined) {
+  // Landing stays up until the desk is opened. The desk itself renders immediately.
+  if (viewMode === "landing" && (session === undefined || state === undefined)) {
     return (
       <main className="app-container">
         <header className="nav-header">
@@ -1437,15 +1450,28 @@ export function App(): React.ReactElement {
     );
   }
 
-  const owner = session.signer.address;
-  const inboundHistory = state.history.filter((h) => h.direction === "inbound" || h.kind === "deposit");
+  const owner = session?.signer.address ?? "";
+  const shown = state ?? {
+    assets: {
+      SOL: { publicUnits: 0n, privateUnits: 0n, privateNotes: 0, localSpendLimit: 0n },
+      USDC: { publicUnits: 0n, privateUnits: 0n, privateNotes: 0, localSpendLimit: 0n },
+    },
+    publicLamports: 0n,
+    privateLamports: 0n,
+    privateNotes: 0,
+    localSpendLimit: 0n,
+    registered: true,
+    mergingEnabled: false,
+    history: [],
+  };
+  const inboundHistory = shown.history.filter((h) => h.direction === "inbound" || h.kind === "deposit");
 
   const currentAssetConfig = ASSETS[selectedAsset];
-  const currentAssetData = state.assets?.[selectedAsset] ?? {
-    publicUnits: selectedAsset === "SOL" ? state.publicLamports : 0n,
-    privateUnits: selectedAsset === "SOL" ? state.privateLamports : 0n,
-    privateNotes: selectedAsset === "SOL" ? state.privateNotes : 0,
-    localSpendLimit: selectedAsset === "SOL" ? state.localSpendLimit : 0n,
+  const currentAssetData = shown.assets?.[selectedAsset] ?? {
+    publicUnits: selectedAsset === "SOL" ? shown.publicLamports : 0n,
+    privateUnits: selectedAsset === "SOL" ? shown.privateLamports : 0n,
+    privateNotes: selectedAsset === "SOL" ? shown.privateNotes : 0,
+    localSpendLimit: selectedAsset === "SOL" ? shown.localSpendLimit : 0n,
   };
 
   const formatAssetUnits = (units: bigint, decimals: number, symbol: string) => {
@@ -1574,7 +1600,7 @@ export function App(): React.ReactElement {
       {viewMode === "app" && (
         <>
           {/* Unfunded Burner Alert Banner */}
-          {owner !== FUNDED_PAYER_ADDRESS && state.publicLamports === 0n && (
+          {owner !== "" && owner !== FUNDED_PAYER_ADDRESS && shown.publicLamports === 0n && state !== undefined && (
             <div style={{
               background: "rgba(16, 185, 129, 0.12)",
               border: "1px solid rgba(16, 185, 129, 0.4)",
@@ -1667,10 +1693,11 @@ export function App(): React.ReactElement {
             <div className="telemetry-item">
               <span className="telemetry-label">
                 {selectedAsset} UTXO Notes
-                {state.mergingEnabled && (
+                {shown.mergingEnabled && (
                   <button
                     className="btn btn-outline-emerald btn-sm"
                     style={{ padding: "0.1rem 0.4rem", fontSize: "0.65rem", marginLeft: "0.25rem" }}
+                    disabled={!proverReady || busy || session === undefined}
                     onClick={() => run("Merge Notes", actions.merge)}
                     title="Consolidate multiple notes into one"
                   >
@@ -1698,8 +1725,8 @@ export function App(): React.ReactElement {
               <span className="telemetry-val mono" style={{ fontSize: "1rem" }}>
                 {owner.slice(0, 6)}…{owner.slice(-6)}
               </span>
-              <span className="telemetry-sub" style={{ color: state.registered ? "#34D399" : "var(--amber-primary)" }}>
-                {state.registered ? "● Registered (Active)" : "○ Unregistered"}
+              <span className="telemetry-sub" style={{ color: state === undefined ? "var(--text-muted)" : state.registered ? "#34D399" : "var(--amber-primary)" }}>
+                {state === undefined ? "Opening the desk…" : state.registered ? "● Registered (Active)" : "○ Unregistered"}
               </span>
             </div>
 
@@ -1717,7 +1744,7 @@ export function App(): React.ReactElement {
           </div>
 
           {/* Unregistered Alert Banner */}
-          {!state.registered && (
+          {state !== undefined && !state.registered && (
             <div className="card-specular" style={{ padding: "1.25rem 1.5rem", marginBottom: "1.5rem", borderColor: "var(--cyan-primary)", background: "rgba(6, 182, 212, 0.05)" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "1rem" }}>
                 <div>
@@ -1944,10 +1971,16 @@ export function App(): React.ReactElement {
                 </div>
 
                 {/* Execute Button */}
+                {!proverReady && (
+                  <p className="muted" role="status" style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
+                    <span className="spinner" style={{ width: "0.9rem", height: "0.9rem" }} />
+                    Prover loading
+                  </p>
+                )}
                 <button
                   className="btn btn-primary"
                   style={{ width: "100%", padding: "0.85rem", fontSize: "1rem" }}
-                  disabled={busy || contractors.length === 0}
+                  disabled={busy || contractors.length === 0 || !proverReady || session === undefined}
                   onClick={handleExecutePayroll}
                 >
                   {busy ? `Generating In-Browser ${selectedAsset} ZK Proof…` : `Execute Confidential ${selectedAsset} Payroll (${totalPayrollStr})`}
@@ -2219,9 +2252,9 @@ export function App(): React.ReactElement {
                 <button
                   className="btn btn-primary btn-sm"
                   type="button"
-                  disabled={busy || session === undefined || burner === undefined}
+                  disabled={busy || !proverReady || session === undefined || burner === undefined}
                   onClick={() => {
-                    if (session === undefined || burner === undefined) return;
+                    if (!proverReady || session === undefined || burner === undefined) return;
                     let parsed: bigint;
                     try {
                       parsed = parseAmount(burnerAmount, ASSETS[burnerAsset].decimals);
@@ -2316,9 +2349,9 @@ export function App(): React.ReactElement {
                 <button
                   className="btn btn-outline-emerald btn-sm"
                   type="button"
-                  disabled={busy || session === undefined || burner === undefined}
+                  disabled={busy || !proverReady || session === undefined || burner === undefined}
                   onClick={() => {
-                    if (session === undefined || burner === undefined) return;
+                    if (!proverReady || session === undefined || burner === undefined) return;
                     const current = burner;
                     void (async () => {
                       setBusy(true);
@@ -2554,7 +2587,7 @@ export function App(): React.ReactElement {
               <button className="btn btn-secondary" onClick={() => setShowShieldModal(false)}>Cancel</button>
               <button
                 className="btn btn-primary"
-                disabled={busy || !shieldAmount || parseFloat(shieldAmount) <= 0}
+                disabled={busy || !proverReady || session === undefined || !shieldAmount || parseFloat(shieldAmount) <= 0}
                 onClick={() => {
                   setShowShieldModal(false);
                   const parsedUnits = parseAmount(shieldAmount, currentAssetConfig.decimals);
@@ -2621,7 +2654,7 @@ export function App(): React.ReactElement {
               <button className="btn btn-secondary" onClick={() => setShowUnshieldModal(false)}>Cancel</button>
               <button
                 className="btn btn-primary"
-                disabled={busy || !unshieldAmount || parseFloat(unshieldAmount) <= 0}
+                disabled={busy || !proverReady || session === undefined || !unshieldAmount || parseFloat(unshieldAmount) <= 0}
                 onClick={() => {
                   setShowUnshieldModal(false);
                   const parsedUnits = parseAmount(unshieldAmount, currentAssetConfig.decimals);

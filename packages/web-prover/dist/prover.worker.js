@@ -16,6 +16,7 @@
  */
 import { operationError, WasmProverError } from "./errors.js";
 import { decodeKey } from "./key-decoders.js";
+import { automaticProvingThreads } from "./proving-threads.js";
 import { importSingleRuntime, importThreadedRuntime, } from "./runtime.js";
 let runtime;
 let pooled = false;
@@ -57,6 +58,26 @@ function selectKey(fileName, digest) {
 const threadPoolTimeoutMs = 30_000;
 /** Magic of a cached raw key (`zopro-raw-3`); those skip worker decompression. */
 const rawKeyMagic = new TextEncoder().encode("zopro-raw3\0\0\0\0\0\0");
+const threadedWasmUrl = new URL("./runtime/threads/zopro_spr_bg.wasm", import.meta.url);
+const singleWasmUrl = new URL("./runtime/single/zopro_spr_bg.wasm", import.meta.url);
+/**
+ * Compile the runtime in this worker with `compileStreaming`.
+ * The glue then instantiates that module. A failed stream falls back to the
+ * glue's own loader so tests and odd hosts still start.
+ */
+async function instantiateRuntime(load, wasmUrl) {
+    if (typeof WebAssembly.compileStreaming === "function") {
+        try {
+            const compiled = await WebAssembly.compileStreaming(fetch(wasmUrl));
+            await load.default({ module: compiled });
+            return;
+        }
+        catch {
+            // The response was not streamed wasm. The glue fetches it itself.
+        }
+    }
+    await load.default();
+}
 async function init(threads, gpu = "auto", budget = 0) {
     if (runtime !== undefined)
         return;
@@ -70,7 +91,7 @@ async function init(threads, gpu = "auto", budget = 0) {
         if (!globalThis.crossOriginIsolated)
             throw new Error("Threaded proving requires cross-origin isolation. Use the Vite server with COOP/COEP headers, or set threads: 0.");
         const module = await importThreadedRuntime();
-        await module.default();
+        await instantiateRuntime(module, threadedWasmUrl);
         await withTimeout(module.initThreadPool(threads), threadPoolTimeoutMs);
         await initGpu(module, gpu);
         runtime = module;
@@ -79,7 +100,7 @@ async function init(threads, gpu = "auto", budget = 0) {
         return;
     }
     const module = await importSingleRuntime();
-    await module.default();
+    await instantiateRuntime(module, singleWasmUrl);
     await initGpu(module, gpu);
     runtime = module;
     pooled = false;
@@ -121,10 +142,7 @@ function isRawKey(key) {
 }
 /** Decoder workers for a key file on the single-thread path. */
 function decoderWorkers() {
-    const reported = globalThis.navigator?.hardwareConcurrency;
-    if (reported === undefined || !Number.isFinite(reported) || reported < 1)
-        return 4;
-    return Math.min(8, Math.floor(reported));
+    return automaticProvingThreads();
 }
 async function loadKey(fileName, key, keySha256, exportRaw, keyBytes = key.byteLength) {
     const module = requireRuntime();
