@@ -1,5 +1,32 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+const require = createRequire(import.meta.url);
+
+// @lightprotocol/hasher.rs loads these with `new URL("<name>.wasm", import.meta.url)`.
+// The files live in the package dist, not beside the bundled module, so Vite leaves
+// the URL unchanged and the browser asks for `/assets/<name>.wasm`.
+function copyHasherWasm(): Plugin {
+  const files = ["light_wasm_hasher_bg.wasm", "hasher_wasm_simd_bg.wasm"];
+  return {
+    name: "copy-light-hasher-wasm",
+    apply: "build",
+    generateBundle() {
+      const pkgJson = require.resolve("@lightprotocol/hasher.rs/package.json");
+      const dist = resolve(dirname(pkgJson), "dist");
+      for (const file of files) {
+        this.emitFile({
+          type: "asset",
+          fileName: `assets/${file}`,
+          source: readFileSync(resolve(dist, file)),
+        });
+      }
+    },
+  };
+}
 
 // Threaded proving shares memory between workers, which needs cross-origin isolation.
 const isolationHeaders = {
@@ -8,7 +35,7 @@ const isolationHeaders = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), copyHasherWasm()],
   build: { target: "esnext" },
   worker: { format: "es" },
   server: { host: "127.0.0.1", port: 5179, strictPort: true, headers: isolationHeaders },
