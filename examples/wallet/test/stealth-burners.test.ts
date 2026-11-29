@@ -5,12 +5,15 @@ import {
   STEALTH_BURNER_FEE_BPS,
   WSOL_MINT,
   calculateStealthFee,
+  STEALTH_UNSHIELD_CAP_LAMPORTS,
+  STEALTH_UNSHIELD_CAP_USDC_BASE_UNITS,
   clampStealthSwapAmount,
   createEphemeralBurner,
   liveJupiterEnabled,
   pickProtocolFeeCollector,
   quoteStealthBurnerSwapStub,
   selectJupiterFeeAccount,
+  stubPreviewSwapAmount,
   wipeEphemeralBurner,
 } from "../src/stealthBurners.ts";
 
@@ -133,6 +136,11 @@ test("jupiter fee account follows the WSOL or USDC side and rejects other pairs"
     networkName: "devnet",
     asset: "SOL",
   }), /devnet cap/);
+  assert.equal(stubPreviewSwapAmount(STEALTH_UNSHIELD_CAP_LAMPORTS, "SOL"), STEALTH_UNSHIELD_CAP_LAMPORTS);
+  assert.equal(stubPreviewSwapAmount(STEALTH_UNSHIELD_CAP_USDC_BASE_UNITS, "USDC"), STEALTH_UNSHIELD_CAP_USDC_BASE_UNITS);
+  assert.equal(stubPreviewSwapAmount(1_000n, "SOL"), 1_000n);
+  assert.throws(() => stubPreviewSwapAmount(0n, "SOL"), /positive/);
+  assert.throws(() => stubPreviewSwapAmount(STEALTH_UNSHIELD_CAP_LAMPORTS + 1n, "SOL"), /devnet cap/);
 });
 
 test("ephemeral burner stays in memory and is devnet-only", async () => {

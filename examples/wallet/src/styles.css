@@ -573,6 +573,7 @@ body {
 /* Linear-Style Tabs */
 .workspace-tabs {
   display: flex;
+  flex-wrap: nowrap;
   gap: 0.35rem;
   padding: 0.35rem;
   background: var(--bg-card);
@@ -580,11 +581,14 @@ body {
   border-radius: 0.75rem;
   margin-bottom: 1.5rem;
   width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .workspace-tab {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
   font-size: 0.85rem;
@@ -594,7 +598,15 @@ body {
   background: transparent;
   border: none;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
+}
+
+.swap-inline-warning {
+  margin: 0 0 0.75rem;
+  color: var(--amber-primary);
+  font-size: 0.8rem;
+  line-height: 1.45;
 }
 
 .workspace-tab:hover {

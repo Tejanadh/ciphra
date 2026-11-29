@@ -179,6 +179,18 @@ export function selectJupiterFeeAccount(input: {
   return ata;
 }
 
+/**
+ * Devnet stub preview. The burner balance is ignored, including a 0 balance,
+ * so the 0.50% fee quote can be shown before the burner is funded.
+ * The amount still cannot pass the devnet cap.
+ */
+export function stubPreviewSwapAmount(requested: bigint, asset: "SOL" | "USDC"): bigint {
+  if (requested <= 0n) throw new Error("Swap amount must be positive.");
+  const cap = stealthUnshieldCap(asset);
+  if (requested > cap) throw new Error("Swap amount exceeds the devnet cap.");
+  return requested;
+}
+
 /** Refuses an amount above the burner balance, and above the devnet cap when the network is devnet. */
 export function clampStealthSwapAmount(input: {
   readonly requested: bigint;

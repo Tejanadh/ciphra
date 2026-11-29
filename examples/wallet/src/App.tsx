@@ -14,6 +14,7 @@ import {
   quoteLiveJupiterSwap,
   quoteStealthBurnerSwapStub,
   stealthUnshieldCap,
+  stubPreviewSwapAmount,
   wipeEphemeralBurner,
   type EphemeralBurner,
   type StealthSwapQuote,
@@ -266,6 +267,7 @@ export function App(): React.ReactElement {
   const [burnerAsset, setBurnerAsset] = useState<AssetSymbol>("SOL");
   const [burnerAmount, setBurnerAmount] = useState("0.01");
   const [swapQuote, setSwapQuote] = useState<StealthSwapQuote>();
+  const [swapWarning, setSwapWarning] = useState("");
   const [burnerNote, setBurnerNote] = useState("");
   const [relayerPubkey, setRelayerPubkey] = useState<string>();
   const [relayerNotice, setRelayerNotice] = useState(RELAYER_UNAVAILABLE_NOTICE);
@@ -2200,6 +2202,7 @@ export function App(): React.ReactElement {
                         const next = await createEphemeralBurner(network, network === "mainnet");
                         setBurner(next);
                         setSwapQuote(undefined);
+                        setSwapWarning("");
                         setBurnerNote(previous === undefined
                           ? `Spawned ${next.address}. The key is only in memory.`
                           : `Rotated. Dropped ${previous} from memory. Funds still on that address are stranded.`);
@@ -2220,6 +2223,7 @@ export function App(): React.ReactElement {
                     wipeEphemeralBurner(burner);
                     setBurner(undefined);
                     setSwapQuote(undefined);
+                    setSwapWarning("");
                     setBurnerNote("Burner key reference dropped. It was not stored in the browser.");
                   }}
                 >
@@ -2234,14 +2238,14 @@ export function App(): React.ReactElement {
               )}
               <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center", marginBottom: "0.75rem" }}>
                 <div className="asset-pill-group">
-                  <button type="button" className={`asset-pill-btn ${burnerAsset === "SOL" ? "active-sol" : ""}`} onClick={() => { setBurnerAsset("SOL"); setSwapQuote(undefined); }}>SOL</button>
-                  <button type="button" className={`asset-pill-btn ${burnerAsset === "USDC" ? "active-usdc" : ""}`} onClick={() => { setBurnerAsset("USDC"); setSwapQuote(undefined); }}>USDC</button>
+                  <button type="button" className={`asset-pill-btn ${burnerAsset === "SOL" ? "active-sol" : ""}`} onClick={() => { setBurnerAsset("SOL"); setSwapQuote(undefined); setSwapWarning(""); }}>SOL</button>
+                  <button type="button" className={`asset-pill-btn ${burnerAsset === "USDC" ? "active-usdc" : ""}`} onClick={() => { setBurnerAsset("USDC"); setSwapQuote(undefined); setSwapWarning(""); }}>USDC</button>
                 </div>
                 <input
                   className="table-input"
                   style={{ maxWidth: "10rem" }}
                   value={burnerAmount}
-                  onChange={(event) => { setBurnerAmount(event.target.value); setSwapQuote(undefined); }}
+                  onChange={(event) => { setBurnerAmount(event.target.value); setSwapQuote(undefined); setSwapWarning(""); }}
                   inputMode="decimal"
                 />
                 <span className="muted" style={{ fontSize: "0.75rem" }}>
@@ -2291,31 +2295,22 @@ export function App(): React.ReactElement {
                     };
                     void (async () => {
                       setError("");
+                      setSwapWarning("");
                       try {
                         const requested = parseAmount(burnerAmount, ASSETS[burnerAsset].decimals);
-                        let burnerBalance = stealthUnshieldCap(burnerAsset);
-                        if (currentSession !== undefined && currentBurner !== undefined) {
-                          if (burnerAsset === "SOL") {
-                            burnerBalance = (await currentSession.client.solanaRpc.getBalance(currentBurner.address).send()).value;
-                          } else {
-                            const mint = address(liveJupiter ? JUPITER_USDC_MINT : ASSETS.USDC.mint);
-                            const ata = await getAssociatedTokenAddress(currentBurner.address, mint);
-                            try {
-                              const token = await currentSession.client.solanaRpc.getTokenAccountBalance(ata).send();
-                              burnerBalance = BigInt(token.value.amount);
-                            } catch {
-                              burnerBalance = 0n;
-                            }
-                          }
-                        }
-                        const amount = clampStealthSwapAmount({
-                          requested,
-                          burnerBalance,
-                          networkName: network,
-                          asset: burnerAsset,
-                        });
                         const output: AssetSymbol = burnerAsset === "SOL" ? "USDC" : "SOL";
                         if (!liveJupiter) {
+                          let amount: bigint;
+                          try {
+                            amount = stubPreviewSwapAmount(requested, burnerAsset);
+                          } catch (err: unknown) {
+                            const cap = stealthUnshieldCap(burnerAsset);
+                            setSwapQuote(undefined);
+                            setSwapWarning(requested > cap
+                              ? `Preview is limited to ${formatAmount(cap, ASSETS[burnerAsset].decimals)} ${burnerAsset}. This amount is above that cap, so there is no quote.`
+                              : err instanceof Error ? err.message : String(err));
+                            return;
+                          }
                           setSwapQuote(quoteStealthBurnerSwapStub(
                             network,
                             amount,
@@ -2327,6 +2322,29 @@ export function App(): React.ReactElement {
                         if (currentSession === undefined || currentBurner === undefined) {
                           throw new Error("Spawn a burner and connect a wallet before a live swap.");
                         }
+                        let burnerBalance = 0n;
+                        if (burnerAsset === "SOL") {
+                          burnerBalance = (await currentSession.client.solanaRpc.getBalance(currentBurner.address).send()).value;
+                        } else {
+                          const ata = await getAssociatedTokenAddress(currentBurner.address, address(JUPITER_USDC_MINT));
+                          try {
+                            const token = await currentSession.client.solanaRpc.getTokenAccountBalance(ata).send();
+                            burnerBalance = BigInt(token.value.amount);
+                          } catch {
+                            burnerBalance = 0n;
+                          }
+                        }
+                        if (burnerBalance <= 0n) {
+                          setSwapQuote(undefined);
+                          setSwapWarning("Live Jupiter stays off until this burner balance is above 0.");
+                          return;
+                        }
+                        const amount = clampStealthSwapAmount({
+                          requested,
+                          burnerBalance,
+                          networkName: network,
+                          asset: burnerAsset,
+                        });
                         setBusy(true);
                         const inputMint = burnerAsset === "SOL" ? WSOL_MINT : JUPITER_USDC_MINT;
                         const outputMint = output === "SOL" ? WSOL_MINT : JUPITER_USDC_MINT;
@@ -2337,7 +2355,7 @@ export function App(): React.ReactElement {
                         setBurnerNote(`Jupiter swap submitted. ${result.signature}`);
                       } catch (err: unknown) {
                         setSwapQuote(undefined);
-                        setError(err instanceof Error ? err.message : String(err));
+                        setSwapWarning(err instanceof Error ? err.message : String(err));
                       } finally {
                         setBusy(false);
                       }
@@ -2360,6 +2378,7 @@ export function App(): React.ReactElement {
                         const result = await sweepBurnerToShield(session, current, burnerAsset);
                         setBurner(undefined);
                         setSwapQuote(undefined);
+                        setSwapWarning("");
                         setBurnerNote(`Swept ${burnerAsset} back to the shielded address. ${result.signature}`);
                         setState(await snapshot(session, result.slot));
                       } catch (err: unknown) {
@@ -2373,6 +2392,9 @@ export function App(): React.ReactElement {
                   Sweep Back to Shield
                 </button>
               </div>
+              {swapWarning !== "" && (
+                <p className="swap-inline-warning" role="alert">{swapWarning}</p>
+              )}
               {swapQuote !== undefined && (
                 <div style={{ fontSize: "0.8rem", lineHeight: 1.5 }}>
                   <div>Route: {swapQuote.route}</div>
