@@ -51,7 +51,9 @@ import {
   endpoints,
   network,
   networkLabel,
+  markDeskOpen,
   openSession,
+  warmPoseidon,
   exportBatchTransactionViewingKey,
   parseViewingKeyBytes,
   PERSIST_PAYROLL_HISTORY_KEY,
@@ -410,29 +412,45 @@ export function App(): React.ReactElement {
   }, []);
 
   useEffect(() => {
+    // Compile Poseidon while the landing page is up, not inside the desk click.
+    void warmPoseidon().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     if (viewMode !== "app") return;
     let cancelled = false;
     setProverReady(false);
-    // Paint the desk before Poseidon compile and the prover worker start.
-    const handle = window.setTimeout(() => {
-      void openSession(sessionUnlock(network), onMeasurement)
-        .then(async (opened) => {
-          if (cancelled) return;
-          setSession(opened);
-          void opened.prover.start().then(
-            () => { if (!cancelled) setProverReady(true); },
-            () => { if (!cancelled) setProverReady(false); },
-          );
-          const snap = await snapshot(opened);
-          if (!cancelled) setState(snap);
-        })
-        .catch((cause: unknown) => {
-          if (!cancelled) setError(String(cause));
-        });
-    }, 0);
+    // Two frames so the desk paints before session, snapshot, or the prover worker.
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        markDeskOpen();
+        void openSession(sessionUnlock(network), onMeasurement)
+          .then(async (opened) => {
+            if (cancelled) return;
+            setSession(opened);
+            const snap = await snapshot(opened);
+            if (cancelled) return;
+            setState(snap);
+            await new Promise<void>((resolve) => {
+              window.requestAnimationFrame(() => resolve());
+            });
+            if (cancelled) return;
+            void opened.prover.start().then(
+              () => { if (!cancelled) setProverReady(true); },
+              () => { if (!cancelled) setProverReady(false); },
+            );
+          })
+          .catch((cause: unknown) => {
+            if (!cancelled) setError(String(cause));
+          });
+      });
+    });
     return () => {
       cancelled = true;
-      window.clearTimeout(handle);
+      window.cancelAnimationFrame(outer);
+      if (inner !== 0) window.cancelAnimationFrame(inner);
     };
   }, [onMeasurement, sessionEpoch, viewMode]);
 
@@ -674,7 +692,7 @@ export function App(): React.ReactElement {
   const totalRequiredStr = `${formatSol(totalRequiredNum)} ${selectedAsset}`;
   const chunksNeeded = Math.ceil(contractors.length / 14) || 1;
 
-  const landingView = <>
+  const landingView = viewMode === "landing" ? <>
         <section className="hero-section">
           <p className="section-kicker">Solana confidential payroll</p>
           <h1 className="hero-headline">
@@ -1046,9 +1064,9 @@ export function App(): React.ReactElement {
             <span>Solana Privacy Rings · proofs in the browser</span>
           </footer>
         </section>
-        </>;
+        </> : null;
 
-  const verifyView = (
+  const verifyView = activeTab === "verify" ? (
             <div className="card-specular table-panel page-enter">
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", flexWrap: "wrap", gap: "0.5rem" }}>
                 <div>
@@ -1376,7 +1394,7 @@ export function App(): React.ReactElement {
                 </div>
               )}
             </div>
-  );
+  ) : null;
 
   // Landing stays up until the desk is opened. The desk itself renders immediately.
   if (viewMode === "landing" && (session === undefined || state === undefined)) {

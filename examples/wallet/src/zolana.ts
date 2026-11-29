@@ -221,34 +221,87 @@ function yieldToMain(): Promise<void> {
 }
 
 /**
+ * Poseidon instantiation is a long main-thread task.
+ * Give the desk a quiet second after it paints, then wait for an idle slice.
+ */
+function afterDeskIsVisible(): Promise<void> {
+  return deskOpened.then(() => new Promise((resolve) => {
+    setTimeout(() => {
+      if (typeof requestIdleCallback === "function") {
+        requestIdleCallback(() => resolve(), { timeout: 800 });
+        return;
+      }
+      resolve();
+    }, 1200);
+  }));
+}
+
+let deskIsOpen = false;
+let releaseDesk: () => void = () => {};
+const deskOpened = new Promise<void>((resolve) => {
+  releaseDesk = () => {
+    if (deskIsOpen) return;
+    deskIsOpen = true;
+    resolve();
+  };
+});
+
+/** The desk click paints first. Poseidon instantiation waits for this. */
+export function markDeskOpen(): void {
+  releaseDesk();
+}
+
+/**
  * Compiles the Poseidon module in a worker.
  * The page instantiates that module so later hashes stay synchronous.
+ * Instantiation waits for an idle slice so it does not run inside the desk click.
  */
 function preparePoseidon(): Promise<void> {
   const simd = hasWasmSimd();
   const url = simd ? simdHasherWasm : scalarHasherWasm;
   const fallback = () => WasmFactory.loadHasher().then(() => undefined);
-  if (typeof Worker === "undefined" || typeof WebAssembly.compileStreaming !== "function") return fallback();
+  const instantiate = (module: WebAssembly.Module | undefined) =>
+    afterDeskIsVisible()
+      .then(() => yieldToMain())
+      .then(() => {
+        if (module === undefined) return fallback();
+        const wasm = simd
+          ? { simd: module, sisd: scalarHasherWasm }
+          : { simd: simdHasherWasm, sisd: module };
+        return WasmFactory.loadHasher({ simd, wasm }).then(() => undefined);
+      });
+  if (typeof Worker === "undefined" || typeof WebAssembly.compileStreaming !== "function") return instantiate(undefined);
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./poseidon-compile.worker.ts", import.meta.url), { type: "module" });
+    const finish = (loaded: Promise<void>) => {
+      void loaded.then(() => resolve(), reject);
+    };
     worker.onmessage = (event: MessageEvent<WebAssembly.Module | { error: string }>) => {
       worker.terminate();
       const data = event.data;
       if (typeof data === "object" && data !== null && "error" in data) {
-        void fallback().then(() => resolve(), reject);
+        finish(instantiate(undefined));
         return;
       }
-      const wasm = simd
-        ? { simd: data, sisd: scalarHasherWasm }
-        : { simd: simdHasherWasm, sisd: data };
-      void WasmFactory.loadHasher({ simd, wasm }).then(() => resolve(), reject);
+      finish(instantiate(data));
     };
     worker.onerror = () => {
       worker.terminate();
-      void fallback().then(() => resolve(), reject);
+      finish(instantiate(undefined));
     };
     worker.postMessage(url.href);
   });
+}
+
+let poseidonWarmup: Promise<void> | undefined;
+
+/** Starts Poseidon compile while the landing page is on screen. Safe to call again. */
+export function warmPoseidon(): Promise<void> {
+  poseidonWarmup ??= preparePoseidon().catch((error: unknown) => {
+    poseidonWarmup = undefined;
+    throw error;
+  });
+  return poseidonWarmup;
 }
 
 /**
@@ -260,7 +313,7 @@ export async function openSession(
   material: Uint8Array | WalletSessionUnlock,
   onMeasurement: (m: Measurement) => void,
 ): Promise<Session> {
-  await preparePoseidon();
+  await warmPoseidon();
   await yieldToMain();
   const prover = new SprWebProver({
     proverUrl: endpoints.proverUrl,
