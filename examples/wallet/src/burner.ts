@@ -41,10 +41,20 @@ export interface WalletSessionUnlock {
 interface SolanaSignTransactionInput {
   account: { address: string; publicKey: Uint8Array };
   transaction: Uint8Array;
+  chain?: string;
 }
 
 interface SolanaSignTransactionFeature {
   signTransaction: (...inputs: readonly SolanaSignTransactionInput[]) => Promise<readonly { signedTransaction: Uint8Array }[]>;
+}
+
+interface WalletStandardWallet {
+  name?: string;
+  accounts?: readonly { address: string; publicKey: Uint8Array }[];
+  features?: {
+    "solana:signTransaction"?: SolanaSignTransactionFeature;
+    "standard:connect"?: { connect: (input?: { silent?: boolean }) => Promise<{ accounts?: readonly { address: string; publicKey: Uint8Array }[] }> };
+  };
 }
 
 interface BrowserWalletProvider {
@@ -308,17 +318,100 @@ function signatureFromWalletResult(signed: unknown, solanaPublicKey: Address): S
   throw new Error("Wallet did not return a signature for the connected account.");
 }
 
+const registeredStandardWallets = new Set<WalletStandardWallet>();
+let standardDiscoveryBound = false;
+
+function discoverStandardWallets(): readonly WalletStandardWallet[] {
+  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function" || typeof CustomEvent !== "function") {
+    return [];
+  }
+  const register = (...wallets: WalletStandardWallet[]) => {
+    for (const wallet of wallets) {
+      if (wallet && typeof wallet === "object") registeredStandardWallets.add(wallet);
+    }
+  };
+  if (!standardDiscoveryBound && typeof window.addEventListener === "function") {
+    standardDiscoveryBound = true;
+    window.addEventListener("wallet-standard:register-wallet", (event: Event) => {
+      const detail = (event as CustomEvent<(api: { register: (...w: WalletStandardWallet[]) => void }) => void>).detail;
+      if (typeof detail === "function") detail({ register });
+    });
+  }
+  try {
+    window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: { register } }));
+  } catch {
+    // Ignore environments without CustomEvent dispatch support.
+  }
+  return Array.from(registeredStandardWallets);
+}
+
+async function signWithWalletStandard(
+  type: "phantom" | "solflare",
+  solanaPublicKey: Address,
+  network: string,
+  wires: readonly Uint8Array[],
+): Promise<readonly SignatureDictionary[] | null> {
+  const wallets = discoverStandardWallets();
+  const target = wallets.find((w) => w.name?.toLowerCase().includes(type));
+  const feature = target?.features?.["solana:signTransaction"];
+  if (!target || typeof feature?.signTransaction !== "function") return null;
+
+  let accounts = target.accounts ?? [];
+  let account = accounts.find((acc) => acc.address === solanaPublicKey);
+  if (!account && typeof target.features?.["standard:connect"]?.connect === "function") {
+    try {
+      const res = await target.features["standard:connect"].connect({ silent: true });
+      accounts = res.accounts ?? target.accounts ?? [];
+      account = accounts.find((acc) => acc.address === solanaPublicKey);
+    } catch {
+      // Fallback to explicit connect if silent failed.
+      try {
+        const res = await target.features["standard:connect"].connect();
+        accounts = res.accounts ?? target.accounts ?? [];
+        account = accounts.find((acc) => acc.address === solanaPublicKey);
+      } catch {
+        return null;
+      }
+    }
+  }
+  const resolvedAccount = account ?? {
+    address: solanaPublicKey,
+    publicKey: new Uint8Array(getAddressEncoder().encode(solanaPublicKey)),
+  };
+  const chain = network === "mainnet" ? "solana:mainnet" : "solana:devnet";
+  const outputs = await feature.signTransaction(
+    ...wires.map((transaction) => ({
+      account: resolvedAccount,
+      transaction,
+      chain,
+    })),
+  );
+  if (outputs.length !== wires.length) {
+    throw new Error("Wallet solana:signTransaction did not return one signed transaction per input.");
+  }
+  return outputs.map((output) => ({
+    [solanaPublicKey]: signatureFromWalletResult(output, solanaPublicKey),
+  }));
+}
+
 function walletStandardSignTransaction(provider: BrowserWalletProvider): SolanaSignTransactionFeature["signTransaction"] | null {
   const feature = provider.features?.["solana:signTransaction"] ?? provider.standard?.features?.["solana:signTransaction"];
   if (typeof feature?.signTransaction !== "function") return null;
   return feature.signTransaction.bind(feature);
 }
 
-function partialSigner(solanaPublicKey: Address, provider: BrowserWalletProvider): TransactionPartialSigner {
+function partialSigner(
+  type: "phantom" | "solflare",
+  solanaPublicKey: Address,
+  network: string,
+  provider: BrowserWalletProvider,
+): TransactionPartialSigner {
   return {
     address: solanaPublicKey,
     async signTransactions(transactions): Promise<readonly SignatureDictionary[]> {
       const wires = transactions.map((tx) => new Uint8Array(getTransactionEncoder().encode(tx)));
+      const standardSigned = await signWithWalletStandard(type, solanaPublicKey, network, wires);
+      if (standardSigned !== null) return standardSigned;
       const signStandard = walletStandardSignTransaction(provider);
       if (signStandard !== null) {
         const publicKey = new Uint8Array(getAddressEncoder().encode(solanaPublicKey));
@@ -380,7 +473,7 @@ export async function connectBrowserWallet(
   );
   const derivationSeed = await signWithProvider(provider, derivationMessage);
   if (connected !== null) wipe(connected.derivationSeed);
-  const signer = partialSigner(solanaPublicKey, provider);
+  const signer = partialSigner(type, solanaPublicKey, network, provider);
   connected = { type, address: pubkeyStr, network, solanaPublicKey, derivationSeed, signer, provider };
   return {
     address: pubkeyStr,
