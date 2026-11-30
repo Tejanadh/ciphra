@@ -224,10 +224,8 @@ async function signWithProvider(provider: BrowserWalletProvider, message: Uint8A
   if (typeof provider.signMessage !== "function") {
     throw new Error("Connected wallet does not support signMessage for shielded key derivation.");
   }
-  // Off-chain derivation messages only. Transaction bytes go through signTransaction.
-  // The derivation message starts with 0xff. Phantom rejects that payload when display
-  // is "utf8" and reports "You cannot sign solana transactions using sign message".
-  const sigRes = await provider.signMessage(message, "hex");
+  const display = message[0] === 0xff ? "hex" : "utf8";
+  const sigRes = await provider.signMessage(message, display);
   const signature = sigRes instanceof Uint8Array ? sigRes : sigRes.signature;
   const candidate = signature ?? new Uint8Array();
   if (!isSignatureBytes(candidate)) {
@@ -418,8 +416,12 @@ export async function connectBrowserWallet(
     throw new Error("Failed to retrieve public key from wallet.");
   }
   const solanaPublicKey = address(pubkeyStr);
-  const publicKey = new Uint8Array(getAddressEncoder().encode(solanaPublicKey)) as Bytes32;
-  const derivationSeed = await signWithProvider(provider, ed25519DerivationMessage(publicKey));
+  // Phantom rejects 0xff-prefixed off-chain binary payloads in signMessage.
+  // Sign a human-readable UTF-8 message and expand its signature via LocalKeys.fromKeys in openSession.
+  const derivationMessage = new TextEncoder().encode(
+    `Ciphra Shielded Keys v1\nNetwork: ${network}\nWallet: ${pubkeyStr}`,
+  );
+  const derivationSeed = await signWithProvider(provider, derivationMessage);
   if (connected !== null) wipe(connected.derivationSeed);
   const signer = partialSigner(solanaPublicKey, provider);
   connected = { type, address: pubkeyStr, network, solanaPublicKey, derivationSeed, signer, provider };

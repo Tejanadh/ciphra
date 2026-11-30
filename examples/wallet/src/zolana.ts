@@ -19,14 +19,21 @@ import {
   parseAmount,
   syncWallet,
   type Bytes32,
-  type ShieldedAddress,
   type Signature,
   type TransferPayment as Payment,
   type WalletUtxo,
 } from "@heliuslabs/spr";
 export { SOL_MINT };
 import { MAX_MERGE_INPUTS } from "@heliuslabs/spr/interface";
-import { X25519PublicKey, bytes32 } from "@heliuslabs/spr/keypair";
+import {
+  NullifierKey,
+  ShieldedAddress,
+  ShieldedPublicKey,
+  X25519PublicKey,
+  bytes31,
+  bytes32,
+  ed25519DerivationMessage,
+} from "@heliuslabs/spr/keypair";
 import {
   EncryptedScheme,
   decodeConfidential,
@@ -35,7 +42,6 @@ import {
 } from "@heliuslabs/spr/transaction";
 import { getAssociatedTokenAddress } from "@heliuslabs/spr/addresses";
 import { backfillAssetRegistry, fetchUserRecord, resolveRegisteredAddress } from "@heliuslabs/spr/wallet";
-import { ed25519DerivationMessage } from "@heliuslabs/spr/keypair";
 import {
   getCreateAssociatedTokenIdempotentInstruction,
   getMintToInstruction,
@@ -304,10 +310,46 @@ export function warmPoseidon(): Promise<void> {
   return poseidonWarmup;
 }
 
+async function sha256Labeled(label: string, seed: Uint8Array): Promise<Uint8Array> {
+  const prefix = new TextEncoder().encode(label);
+  const input = new Uint8Array(prefix.length + seed.length);
+  input.set(prefix, 0);
+  input.set(seed, prefix.length);
+  try {
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", input));
+  } finally {
+    input.fill(0);
+  }
+}
+
+async function deriveBrowserWalletKeys(
+  solanaPublicKey: Address,
+  signatureSeed: Uint8Array,
+  proofService: Client["proofService"],
+): Promise<LocalKeys> {
+  const pubKeyBytes = bytes32(new Uint8Array(getAddressEncoder().encode(solanaPublicKey)));
+  const viewBytes = await sha256Labeled("ciphra/viewing/v1", signatureSeed);
+  const nfBytes = await sha256Labeled("ciphra/nullifier/v1", signatureSeed);
+  const viewing = ViewingKey.fromBytes(bytes32(viewBytes));
+  const nullifier = NullifierKey.fromSecret(bytes31(nfBytes.subarray(0, 31)));
+  try {
+    const shieldedAddress = ShieldedAddress.fromPublicKeys(
+      ShieldedPublicKey.fromEd25519(pubKeyBytes),
+      nullifier.publicKey(),
+      viewing.publicKey(),
+    );
+    return LocalKeys.fromKeys({ address: shieldedAddress, viewingKeys: [viewing], nullifierKey: nullifier }, proofService);
+  } finally {
+    viewBytes.fill(0);
+    nfBytes.fill(0);
+    viewing.destroy();
+    nullifier.destroy();
+  }
+}
+
 /**
- * Derives shielded keys with `LocalKeys.fromDerivationSeed`.
- * A 32-byte local key signs `ed25519DerivationMessage` here.
- * A connected wallet passes the 64-byte signature it already produced over that message.
+ * Derives shielded keys with `LocalKeys.fromDerivationSeed` for local keys,
+ * or `LocalKeys.fromKeys` from a UTF-8 wallet signature for browser wallets.
  */
 export async function openSession(
   material: Uint8Array | WalletSessionUnlock,
@@ -333,28 +375,32 @@ export async function openSession(
   });
 
   let signer: SessionSigner;
-  let ownedSeed: Uint8Array;
+  let keys: LocalKeys;
+  let mergeKeys: LocalKeys;
   if (material instanceof Uint8Array) {
     const local = await createKeyPairSignerFromPrivateKeyBytes(material);
     signer = local;
     const publicKey = new Uint8Array(getAddressEncoder().encode(local.address)) as Bytes32;
-    ownedSeed = await signBytes(local.keyPair.privateKey, ed25519DerivationMessage(publicKey));
+    const ownedSeed = await signBytes(local.keyPair.privateKey, ed25519DerivationMessage(publicKey));
+    const forClient = new Uint8Array(ownedSeed);
+    const forMerge = new Uint8Array(ownedSeed);
+    wipe(ownedSeed);
+    try {
+      keys = LocalKeys.fromDerivationSeed({ solanaPublicKey: signer.address, derivationSeed: forClient }, client.proofService);
+      mergeKeys = LocalKeys.fromDerivationSeed({ solanaPublicKey: signer.address, derivationSeed: forMerge }, mergeClient.proofService);
+    } finally {
+      wipe(forClient);
+      wipe(forMerge);
+    }
   } else {
     signer = material.signer;
-    ownedSeed = new Uint8Array(material.derivationSeed);
-  }
-  const solanaPublicKey = signer.address;
-  const forClient = new Uint8Array(ownedSeed);
-  const forMerge = new Uint8Array(ownedSeed);
-  wipe(ownedSeed);
-  let keys: LocalKeys;
-  let mergeKeys: LocalKeys;
-  try {
-    keys = LocalKeys.fromDerivationSeed({ solanaPublicKey, derivationSeed: forClient }, client.proofService);
-    mergeKeys = LocalKeys.fromDerivationSeed({ solanaPublicKey, derivationSeed: forMerge }, mergeClient.proofService);
-  } finally {
-    wipe(forClient);
-    wipe(forMerge);
+    const ownedSeed = new Uint8Array(material.derivationSeed);
+    try {
+      keys = await deriveBrowserWalletKeys(signer.address, ownedSeed, client.proofService);
+      mergeKeys = await deriveBrowserWalletKeys(signer.address, ownedSeed, mergeClient.proofService);
+    } finally {
+      wipe(ownedSeed);
+    }
   }
   if (typeof window !== "undefined") {
     window.addEventListener("pagehide", () => {

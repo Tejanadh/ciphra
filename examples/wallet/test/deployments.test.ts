@@ -50,12 +50,13 @@ test("session keys stay in memory and leftover browser secrets are deleted", () 
   }
 });
 
-test("phantom signs the binary derivation message as hex", async () => {
+test("phantom signs a UTF-8 derivation message without a 0xff prefix", async () => {
   const pubkey = "CochByMjwdvZTWVPK4GqV3po66TmnjLvBxsC3wexTHQ1";
   const signature = new Uint8Array(64);
   signature[0] = 1;
   let display: string | undefined;
   let firstByte = -1;
+  let decoded = "";
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", {
     configurable: true,
@@ -67,6 +68,7 @@ test("phantom signs the binary derivation message as hex", async () => {
           signMessage: async (message: Uint8Array, shown?: string) => {
             firstByte = message[0] ?? -1;
             display = shown;
+            decoded = new TextDecoder().decode(message);
             return { signature };
           },
           disconnect: () => undefined,
@@ -77,8 +79,9 @@ test("phantom signs the binary derivation message as hex", async () => {
   try {
     const connected = await connectBrowserWallet("phantom", "devnet");
     assert.equal(connected.address, pubkey);
-    assert.equal(display, "hex");
-    assert.equal(firstByte, 0xff);
+    assert.equal(display, "utf8");
+    assert.notEqual(firstByte, 0xff);
+    assert.match(decoded, new RegExp(pubkey));
   } finally {
     disconnectBrowserWallet("devnet");
     if (previous) Object.defineProperty(globalThis, "window", previous);
