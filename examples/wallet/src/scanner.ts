@@ -1,7 +1,7 @@
 import { isAddress } from "@solana/kit";
 
 export const SCAN_SIGNATURE_LIMIT = 100;
-export const TX_BATCH_SIZE = 5;
+export const TX_BATCH_SIZE = 2;
 export const PUBLIC_DEVNET_RPC = "https://api.devnet.solana.com";
 export const MAINNET_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const DEVNET_USDC_MINT = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
@@ -56,7 +56,9 @@ interface RpcEnvelope {
 
 const TX_OPTIONS = {
   encoding: "jsonParsed",
-  maxSupportedTransactionVersion: 0,
+  // Ceiling, not a filter. Legacy and version 0 still return. Version 1
+  // transactions (live on mainnet) answer -32015 when this is 0.
+  maxSupportedTransactionVersion: 1,
   commitment: "confirmed",
 } as const;
 
@@ -336,7 +338,7 @@ function envelopeError(envelope: RpcEnvelope): string | null {
 }
 
 function isRateLimited(status: number, envelope: RpcEnvelope | null): boolean {
-  if (status === 429 || status === 503) return true;
+  if (status === 429 || status === 503 || status === 502) return true;
   const error = asRecord(envelope?.error);
   if (error === null) return false;
   if (error.code === 429 || error.code === -32005 || error.code === -32429) return true;
@@ -388,10 +390,10 @@ async function postRpc(url: string, body: unknown, options: FetchRpcOptions): Pr
 }
 
 export function createFetchRpc(
-  target: { kind: "url"; url: string } | { kind: "proxy" },
+  target: { kind: "url"; url: string } | { kind: "proxy"; url?: string },
   options: FetchRpcOptions = {},
 ): RpcCaller {
-  const endpoint = target.kind === "proxy" ? "/api/rpc" : target.url;
+  const endpoint = target.kind === "proxy" ? (target.url ?? "/api/rpc") : target.url;
   const post = (method: string, params: unknown[]) => postRpc(
     endpoint,
     target.kind === "proxy" ? { method, params } : { jsonrpc: "2.0", id: 1, method, params },
@@ -468,7 +470,7 @@ export async function scanWalletExposure(
   let unreadableTransactions = window.length - signatureList.length;
   for (let offset = 0; offset < signatureList.length; offset += TX_BATCH_SIZE) {
     const batch = signatureList.slice(offset, offset + TX_BATCH_SIZE);
-    if (offset > 0) await new Promise((resolve) => setTimeout(resolve, 200));
+    if (offset > 0) await new Promise((resolve) => setTimeout(resolve, 250));
     const results = await Promise.all(batch.map((signature) => options.rpc.getTransaction(signature)));
     for (const result of results) {
       if (result == null || isUnreadable(result)) unreadableTransactions += 1;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin, type ViteDevServer } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 import { proxyMainnetRpc } from "../../api/rpc.js";
 
 const require = createRequire(import.meta.url);
@@ -79,10 +79,19 @@ const isolationHeaders = {
   "Cross-Origin-Embedder-Policy": "require-corp",
 };
 
-export default defineConfig({
-  plugins: [react(), copyHasherWasm(), mainnetRpcProxy()],
-  build: { target: "esnext" },
-  worker: { format: "es" },
-  server: { host: "127.0.0.1", port: 5179, strictPort: true, headers: isolationHeaders },
-  preview: { host: "127.0.0.1", port: 5179, strictPort: true, headers: isolationHeaders },
+export default defineConfig(({ mode }) => {
+  // Empty prefix loads MAINNET_RPC_URL into this server process only.
+  // Vite still exposes just VITE_ names to the browser bundle.
+  const fileEnv = loadEnv(mode, process.cwd(), "");
+  const mainnetRpc = fileEnv.MAINNET_RPC_URL?.trim() ?? "";
+  if (mainnetRpc !== "" && (process.env.MAINNET_RPC_URL?.trim() ?? "") === "") {
+    process.env.MAINNET_RPC_URL = mainnetRpc;
+  }
+  return {
+    plugins: [react(), copyHasherWasm(), mainnetRpcProxy()],
+    build: { target: "esnext" },
+    worker: { format: "es" },
+    server: { host: "127.0.0.1", port: 5179, strictPort: true, headers: isolationHeaders },
+    preview: { host: "127.0.0.1", port: 5179, strictPort: true, headers: isolationHeaders },
+  };
 });

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { proxyMainnetRpc } from "../../../../api/rpc.ts";
-import { createFetchRpc, scanWalletExposure, summarizeExposure, type ScannerNetwork } from "../../src/scanner.ts";
+import { createFetchRpc, scanWalletExposure, summarizeExposure, transfersFromTransaction, type ScannerNetwork } from "../../src/scanner.ts";
 
 const USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 const NETWORK: ScannerNetwork = "mainnet";
@@ -144,6 +144,21 @@ function solTransaction(signature: string, lamports: number): unknown {
   };
 }
 
+describe("version 1 transactions", () => {
+  it("counts a parsed system transfer on a version 1 message", () => {
+    const transaction = solTransaction("sigv1", 61944364) as {
+      transaction: { message: Record<string, unknown> };
+    };
+    transaction.transaction.message.transactionConfig = { feePayer: 0 };
+    const transfers = transfersFromTransaction(transaction, TARGET, USDC);
+    expect(transfers).not.toBe("failed");
+    if (transfers === "failed") return;
+    expect(transfers).toHaveLength(1);
+    expect(transfers[0]?.amountBaseUnits).toBe("61944364");
+    expect(transfers[0]?.recipient).toBe(RECIPIENT);
+  });
+});
+
 describe("signature window and partial reads", () => {
   const originalFetch = globalThis.fetch;
   afterEach(() => {
@@ -209,12 +224,40 @@ describe("signature window and partial reads", () => {
 });
 
 describe("mainnet rpc proxy", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
   it("rejects methods and options outside the scan", async () => {
     expect((await proxyMainnetRpc({ method: "getBalance", params: ["Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU"] })).status).toBe(400);
     const version = await proxyMainnetRpc({
       method: "getTransaction",
-      params: ["39a7otj3d94om9s9SzV2nD7W2pa2tk9FPQxiskuFi6A57NnhCYDKrMKy5C5Lj7FUPUc6F3r2MHi5LaNfUv5ioLL7", { encoding: "jsonParsed", maxSupportedTransactionVersion: 1 }],
+      params: ["39a7otj3d94om9s9SzV2nD7W2pa2tk9FPQxiskuFi6A57NnhCYDKrMKy5C5Lj7FUPUc6F3r2MHi5LaNfUv5ioLL7", { encoding: "jsonParsed", maxSupportedTransactionVersion: 2 }],
     });
     expect(version.status).toBe(400);
+    const asString = await proxyMainnetRpc({
+      method: "getTransaction",
+      params: ["39a7otj3d94om9s9SzV2nD7W2pa2tk9FPQxiskuFi6A57NnhCYDKrMKy5C5Lj7FUPUc6F3r2MHi5LaNfUv5ioLL7", { encoding: "jsonParsed", maxSupportedTransactionVersion: "1" }],
+    });
+    expect(asString.status).toBe(400);
+  });
+
+  it("forwards version 1 and an upstream 429 without hiding the status", async () => {
+    const signature = "39a7otj3d94om9s9SzV2nD7W2pa2tk9FPQxiskuFi6A57NnhCYDKrMKy5C5Lj7FUPUc6F3r2MHi5LaNfUv5ioLL7";
+    const forwarded: unknown[] = [];
+    globalThis.fetch = async (_url, init) => {
+      forwarded.push(JSON.parse(String(init?.body)));
+      return Response.json({ jsonrpc: "2.0", id: 1, error: { code: 429, message: "rate limit" } }, { status: 429 });
+    };
+    const response = await proxyMainnetRpc({
+      method: "getTransaction",
+      params: [signature, { encoding: "jsonParsed", maxSupportedTransactionVersion: 1, commitment: "confirmed" }],
+    });
+    expect(response.status).toBe(429);
+    const body = forwarded[0] as { method: string; params: [string, { maxSupportedTransactionVersion: number }] };
+    expect(body.method).toBe("getTransaction");
+    expect(body.params[1].maxSupportedTransactionVersion).toBe(1);
+    expect(await response.json()).toEqual({ jsonrpc: "2.0", id: 1, error: { code: 429, message: "rate limit" } });
   });
 });

@@ -53,7 +53,11 @@ function validate(method: string, params: unknown): string | null {
       return "Unsupported transaction options.";
     }
     if (options.encoding !== "jsonParsed") return "encoding must be jsonParsed.";
-    if (options.maxSupportedTransactionVersion !== 0) return "maxSupportedTransactionVersion must be 0.";
+    // 1 is a ceiling: the node still returns legacy and version 0. Version 0 alone
+    // fails closed on a version 1 transaction with JSON-RPC -32015.
+    if (options.maxSupportedTransactionVersion !== 0 && options.maxSupportedTransactionVersion !== 1) {
+      return "maxSupportedTransactionVersion must be 0 or 1.";
+    }
     if (!allowedCommitment(options.commitment)) return "Unsupported commitment.";
     return null;
   }
@@ -81,7 +85,15 @@ export async function proxyMainnetRpc(body: unknown): Promise<Response> {
   } catch {
     return json({ error: "Mainnet RPC returned a non-JSON response." }, 502);
   }
-  if (!upstream.ok) return json({ error: "Mainnet RPC request failed." }, 502);
+  if (!upstream.ok) {
+    if (upstream.status === 429 || upstream.status === 503) {
+      return new Response(text, {
+        status: upstream.status,
+        headers: { "content-type": "application/json", "cache-control": "no-store" },
+      });
+    }
+    return json({ error: "Mainnet RPC request failed." }, 502);
+  }
   return new Response(text, {
     status: 200,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
