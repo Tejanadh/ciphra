@@ -521,8 +521,11 @@ export function App(): React.ReactElement {
       setState(await snapshot(session, slot));
       entry.status = "done";
     } catch (cause) {
+      const detail = cause instanceof Error ? cause.message : String(cause);
       entry.status = "failed";
-      entry.detail = cause instanceof Error ? cause.message : String(cause);
+      entry.detail = detail;
+      setError(`${label}: ${detail}`);
+      console.error(`[${label}]`, cause);
     } finally {
       current.current = undefined;
       setActivity((list) => [...list]);
@@ -1691,9 +1694,33 @@ export function App(): React.ReactElement {
                   </p>
                 </div>
                 <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run("Register", actions.register)}>
-                  Register on Devnet
+                  {busy ? "Working…" : "Register on Devnet"}
                 </button>
               </div>
+            </div>
+          )}
+
+          {error !== "" && (
+            <div
+              role="alert"
+              style={{
+                background: "rgba(239, 68, 68, 0.12)",
+                border: "1px solid rgba(239, 68, 68, 0.45)",
+                borderRadius: "0.625rem",
+                padding: "0.85rem 1.1rem",
+                marginBottom: "1.25rem",
+                color: "#FCA5A5",
+                fontSize: "0.85rem",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "1rem",
+              }}
+            >
+              <span>{error}</span>
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => setError("")}>
+                Dismiss
+              </button>
             </div>
           )}
 
