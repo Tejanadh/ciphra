@@ -38,7 +38,7 @@ export interface WalletSessionUnlock {
 interface BrowserWalletProvider {
   connect: () => Promise<{ publicKey?: { toString(): string } } | undefined>;
   publicKey?: { toString(): string };
-  signMessage?: (message: Uint8Array, display?: string) => Promise<{ signature?: Uint8Array } | Uint8Array>;
+  signMessage?: (message: Uint8Array, display?: "utf8" | "hex") => Promise<{ signature?: Uint8Array } | Uint8Array>;
   disconnect?: () => Promise<void> | void;
   isPhantom?: boolean;
   isSolflare?: boolean;
@@ -192,7 +192,10 @@ async function signWithProvider(provider: BrowserWalletProvider, message: Uint8A
   if (typeof provider.signMessage !== "function") {
     throw new Error("Connected wallet does not support signMessage for shielded key derivation.");
   }
-  const sigRes = await provider.signMessage(message, "utf8");
+  // The derivation message is a Solana off-chain message (it starts with 0xff).
+  // Phantom rejects that payload when display is "utf8" and reports
+  // "You cannot sign solana transactions using sign message".
+  const sigRes = await provider.signMessage(message, "hex");
   const signature = sigRes instanceof Uint8Array ? sigRes : sigRes.signature;
   const candidate = signature ?? new Uint8Array();
   if (!isSignatureBytes(candidate)) {

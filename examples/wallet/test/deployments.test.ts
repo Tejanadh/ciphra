@@ -4,7 +4,7 @@ import { SHIELDED_POOL_PROGRAM_ID, USER_REGISTRY_PROGRAM_ID } from "@heliuslabs/
 import { SignedTeePolicy, teePolicyFromJson } from "@heliuslabs/spr/client";
 import { ZOLANA_PROGRAM_IDS } from "../../../packages/web-prover/src/protocol.ts";
 import { deployments, remoteProverConfig } from "../src/deployments.ts";
-import { burnerStorageKey, loadBurnerSeed, resetBurner } from "../src/burner.ts";
+import { burnerStorageKey, connectBrowserWallet, disconnectBrowserWallet, loadBurnerSeed, resetBurner } from "../src/burner.ts";
 
 test("deployment pins agree with the SDK and select signed policies by network", async () => {
   assert.equal(SHIELDED_POOL_PROGRAM_ID, ZOLANA_PROGRAM_IDS.shieldedPool);
@@ -47,6 +47,42 @@ test("session keys stay in memory and leftover browser secrets are deleted", () 
   } finally {
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});
+
+test("phantom signs the binary derivation message as hex", async () => {
+  const pubkey = "CochByMjwdvZTWVPK4GqV3po66TmnjLvBxsC3wexTHQ1";
+  const signature = new Uint8Array(64);
+  signature[0] = 1;
+  let display: string | undefined;
+  let firstByte = -1;
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      phantom: {
+        solana: {
+          isPhantom: true,
+          connect: async () => ({ publicKey: { toString: () => pubkey } }),
+          signMessage: async (message: Uint8Array, shown?: string) => {
+            firstByte = message[0] ?? -1;
+            display = shown;
+            return { signature };
+          },
+          disconnect: () => undefined,
+        },
+      },
+    },
+  });
+  try {
+    const connected = await connectBrowserWallet("phantom", "devnet");
+    assert.equal(connected.address, pubkey);
+    assert.equal(display, "hex");
+    assert.equal(firstByte, 0xff);
+  } finally {
+    disconnectBrowserWallet("devnet");
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
   }
 });
 
