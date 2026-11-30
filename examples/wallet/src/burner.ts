@@ -6,10 +6,13 @@ import { ED25519_SEED_LEN, ed25519DerivationMessage, type Bytes32 } from "@heliu
 import {
   address,
   getAddressEncoder,
+  getTransactionDecoder,
+  getTransactionEncoder,
   isSignatureBytes,
   type Address,
   type SignatureBytes,
   type SignatureDictionary,
+  type Transaction,
   type TransactionPartialSigner,
 } from "@solana/kit";
 
@@ -35,10 +38,39 @@ export interface WalletSessionUnlock {
   readonly signer: TransactionPartialSigner;
 }
 
+interface WalletAccountKey {
+  toBase58: () => string;
+  toString: () => string;
+  toBytes: () => Uint8Array;
+}
+
+/** Object Phantom and Solflare `signTransaction` serialize. Same wire bytes as `VersionedTransaction.deserialize`. */
+interface WalletSignableTransaction {
+  signatures: Uint8Array[];
+  message: { staticAccountKeys: WalletAccountKey[] };
+  serialize: (config?: { requireAllSignatures?: boolean; verifySignatures?: boolean }) => Uint8Array;
+  serializeMessage: () => Uint8Array;
+  version?: number;
+}
+
+interface SolanaSignTransactionInput {
+  account: { address: string; publicKey: Uint8Array };
+  transaction: Uint8Array;
+}
+
+interface SolanaSignTransactionFeature {
+  signTransaction: (...inputs: readonly SolanaSignTransactionInput[]) => Promise<readonly { signedTransaction: Uint8Array }[]>;
+}
+
 interface BrowserWalletProvider {
   connect: () => Promise<{ publicKey?: { toString(): string } } | undefined>;
   publicKey?: { toString(): string };
+  /** Off-chain messages only. Do not pass transaction bytes here. */
   signMessage?: (message: Uint8Array, display?: "utf8" | "hex") => Promise<{ signature?: Uint8Array } | Uint8Array>;
+  signTransaction?: (transaction: WalletSignableTransaction) => Promise<unknown>;
+  signAllTransactions?: (transactions: readonly WalletSignableTransaction[]) => Promise<readonly unknown[]>;
+  features?: { "solana:signTransaction"?: SolanaSignTransactionFeature };
+  standard?: { features?: BrowserWalletProvider["features"] };
   disconnect?: () => Promise<void> | void;
   isPhantom?: boolean;
   isSolflare?: boolean;
@@ -192,9 +224,9 @@ async function signWithProvider(provider: BrowserWalletProvider, message: Uint8A
   if (typeof provider.signMessage !== "function") {
     throw new Error("Connected wallet does not support signMessage for shielded key derivation.");
   }
-  // The derivation message is a Solana off-chain message (it starts with 0xff).
-  // Phantom rejects that payload when display is "utf8" and reports
-  // "You cannot sign solana transactions using sign message".
+  // Off-chain derivation messages only. Transaction bytes go through signTransaction.
+  // The derivation message starts with 0xff. Phantom rejects that payload when display
+  // is "utf8" and reports "You cannot sign solana transactions using sign message".
   const sigRes = await provider.signMessage(message, "hex");
   const signature = sigRes instanceof Uint8Array ? sigRes : sigRes.signature;
   const candidate = signature ?? new Uint8Array();
@@ -206,16 +238,165 @@ async function signWithProvider(provider: BrowserWalletProvider, message: Uint8A
   return candidate;
 }
 
+function asUint8Array(value: unknown): Uint8Array | null {
+  if (value instanceof Uint8Array) return new Uint8Array(value);
+  return null;
+}
+
+function presentSignature(value: unknown): SignatureBytes | null {
+  const bytes = asUint8Array(value);
+  if (bytes === null || !isSignatureBytes(bytes)) return null;
+  if (bytes.every((byte) => byte === 0)) return null;
+  return bytes;
+}
+
+function accountText(key: unknown): string | null {
+  if (typeof key === "string" && key !== "") return key;
+  if (typeof key !== "object" || key === null) return null;
+  const record = key as { toBase58?: () => string; toString?: () => string };
+  if (typeof record.toBase58 === "function") {
+    const text = record.toBase58();
+    if (text !== "") return text;
+  }
+  if (typeof record.toString === "function") {
+    const text = record.toString();
+    if (text !== "" && text !== "[object Object]") return text;
+  }
+  return null;
+}
+
+function signatureFromWire(bytes: Uint8Array, solanaPublicKey: Address): SignatureBytes | null {
+  try {
+    const decoded = getTransactionDecoder().decode(bytes);
+    return presentSignature(decoded.signatures[solanaPublicKey]);
+  } catch {
+    return null;
+  }
+}
+
+/** Pull the 64-byte signature for `solanaPublicKey` out of a wallet `signTransaction` result. */
+function signatureFromWalletResult(signed: unknown, solanaPublicKey: Address): SignatureBytes {
+  const payload = Array.isArray(signed) ? signed[0] : signed;
+  if (typeof payload !== "object" || payload === null) {
+    const bare = presentSignature(payload);
+    if (bare) return bare;
+    throw new Error("Wallet did not return a signature for the connected account.");
+  }
+  const record = payload as Record<string, unknown>;
+  const signedTransaction = asUint8Array(record.signedTransaction);
+  if (signedTransaction !== null) {
+    const fromWire = signedTransaction.byteLength === 64
+      ? presentSignature(signedTransaction)
+      : signatureFromWire(signedTransaction, solanaPublicKey);
+    if (fromWire) return fromWire;
+  }
+  if (Array.isArray(record.signatures)) {
+    for (const entry of record.signatures) {
+      if (typeof entry !== "object" || entry === null || !("publicKey" in entry)) continue;
+      const legacy = entry as { publicKey?: unknown; signature?: unknown };
+      if (accountText(legacy.publicKey) !== solanaPublicKey) continue;
+      const signature = presentSignature(legacy.signature);
+      if (signature) return signature;
+    }
+    const message = record.message;
+    if (typeof message === "object" && message !== null) {
+      const messageRecord = message as { staticAccountKeys?: unknown; accountKeys?: unknown };
+      const keys = Array.isArray(messageRecord.staticAccountKeys)
+        ? messageRecord.staticAccountKeys
+        : Array.isArray(messageRecord.accountKeys)
+          ? messageRecord.accountKeys
+          : null;
+      if (keys !== null) {
+        const index = keys.findIndex((key) => accountText(key) === solanaPublicKey);
+        const signature = index >= 0 ? presentSignature(record.signatures[index]) : null;
+        if (signature) return signature;
+      }
+    }
+  }
+  const onlySignature = presentSignature(record.signature);
+  if (onlySignature && !Array.isArray(record.signatures)) return onlySignature;
+  if (typeof record.serialize === "function") {
+    const serialized = asUint8Array((record.serialize as () => unknown)());
+    if (serialized !== null && serialized.byteLength !== 64) {
+      const fromWire = signatureFromWire(serialized, solanaPublicKey);
+      if (fromWire) return fromWire;
+    }
+  }
+  throw new Error("Wallet did not return a signature for the connected account.");
+}
+
+/**
+ * Kit wire bytes, wrapped the way Phantom and Solflare read them.
+ * `serialize` returns `getTransactionEncoder().encode(tx)`, which is the input to
+ * `VersionedTransaction.deserialize` for legacy and v0 transactions.
+ */
+function walletTransactionFromEncoded(wire: Uint8Array, tx: Transaction): WalletSignableTransaction {
+  const messageBytes = new Uint8Array(tx.messageBytes);
+  const versioned = messageBytes.length > 0 && (messageBytes[0]! & 0x80) !== 0;
+  const signers = Object.keys(tx.signatures);
+  const walletTx: WalletSignableTransaction = {
+    signatures: signers.map((signer) => {
+      const existing = tx.signatures[address(signer)];
+      return existing ? new Uint8Array(existing) : new Uint8Array(64);
+    }),
+    message: {
+      staticAccountKeys: signers.map((signer) => ({
+        toBase58: () => signer,
+        toString: () => signer,
+        toBytes: () => new Uint8Array(getAddressEncoder().encode(address(signer))),
+      })),
+    },
+    serialize: () => new Uint8Array(wire),
+    serializeMessage: () => new Uint8Array(messageBytes),
+  };
+  if (!versioned) return walletTx;
+  return { ...walletTx, version: messageBytes[0]! & 0x7f };
+}
+
+function walletStandardSignTransaction(provider: BrowserWalletProvider): SolanaSignTransactionFeature["signTransaction"] | null {
+  const feature = provider.features?.["solana:signTransaction"] ?? provider.standard?.features?.["solana:signTransaction"];
+  if (typeof feature?.signTransaction !== "function") return null;
+  return feature.signTransaction.bind(feature);
+}
+
 function partialSigner(solanaPublicKey: Address, provider: BrowserWalletProvider): TransactionPartialSigner {
   return {
     address: solanaPublicKey,
     async signTransactions(transactions): Promise<readonly SignatureDictionary[]> {
-      const signed: SignatureDictionary[] = [];
-      for (const tx of transactions) {
-        const signature = await signWithProvider(provider, new Uint8Array(tx.messageBytes));
-        signed.push({ [solanaPublicKey]: signature });
+      const wires = transactions.map((tx) => new Uint8Array(getTransactionEncoder().encode(tx)));
+      const walletTxs = transactions.map((tx, index) => walletTransactionFromEncoded(wires[index]!, tx));
+      if (typeof provider.signTransaction === "function") {
+        const signed: SignatureDictionary[] = [];
+        for (const walletTx of walletTxs) {
+          const result = await provider.signTransaction(walletTx);
+          signed.push({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) });
+        }
+        return signed;
       }
-      return signed;
+      if (typeof provider.signAllTransactions === "function") {
+        const results = await provider.signAllTransactions(walletTxs);
+        if (results.length !== transactions.length) {
+          throw new Error("Wallet signAllTransactions did not return one signed transaction per input.");
+        }
+        return results.map((result) => ({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) }));
+      }
+      const signStandard = walletStandardSignTransaction(provider);
+      if (signStandard !== null) {
+        const publicKey = new Uint8Array(getAddressEncoder().encode(solanaPublicKey));
+        const outputs = await signStandard(
+          ...wires.map((transaction) => ({
+            account: { address: solanaPublicKey, publicKey },
+            transaction,
+          })),
+        );
+        if (outputs.length !== transactions.length) {
+          throw new Error("Wallet solana:signTransaction did not return one signed transaction per input.");
+        }
+        return outputs.map((output) => ({
+          [solanaPublicKey]: signatureFromWalletResult(output, solanaPublicKey),
+        }));
+      }
+      throw new Error("Connected wallet does not support signTransaction.");
     },
   };
 }
