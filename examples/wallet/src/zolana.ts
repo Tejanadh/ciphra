@@ -363,6 +363,8 @@ export async function openSession(
   });
   const client = await createSprClient({
     ...endpoints,
+    // Phantom's v1 transaction parser rejects omitted priorityFee config.
+    priorityFeeLamports: 1_000n,
     // A local prover cannot answer the indexed route, so the client gathers proof data.
     proofDataSource: "client",
     fetch: limitLocalProofs(prover.createFetch(), endpoints.proverUrl),
@@ -372,6 +374,7 @@ export async function openSession(
   const mergeClient = await createSprClient({
     ...endpoints,
     ...remoteProver,
+    priorityFeeLamports: 1_000n,
   });
 
   let signer: SessionSigner;
