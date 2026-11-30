@@ -2,34 +2,35 @@
 
 Written by CI after every push to `main` (`scripts/proof-timing-history.mjs` on `main`), from headless Chrome on each CI runner. Runner numbers compare commits, not laptops: up to about 30 % between two commits can be the runner. The data is in `history/`, a line per commit.
 
-## Linux x64, AMD EPYC 9V45 96-Core Processor, 16 GiB, 4 threads, Chrome 158
+## Linux x64, Intel(R) Xeon(R) 6975P-C, 15 GiB, 4 threads, Chrome 158
 
-**Before:** [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) of 2026-11-29. **After:** [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) of 2026-11-29.
+**Before:** [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) of 2026-11-29. **After:** [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) of 2026-11-30.
 
 | by scenario | | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
-| first run, including download | before | 5.51 s (download: 0.35 s, 6.5 MiB) | 10.29 s (download: 0.40 s, 11.6 MiB) | 16.67 s (download: 0.61 s, 21.6 MiB) | 33.57 s (download: 2.84 s, 41.9 MiB) | 62.38 s (download: 1.69 s, 84.2 MiB) | 98.09 s (download: 2.56 s, 138.6 MiB) | 94.43 s (download: 2.51 s, 133.1 MiB) |
-| | after | 3.47 s (download: 0.54 s, 6.5 MiB) (-37 % **!**) | 5.82 s (download: 0.38 s, 11.6 MiB) (-43 % **!**) | 9.67 s (download: 0.55 s, 21.6 MiB) (-42 % **!**) | 17.92 s (download: 0.89 s, 41.9 MiB) (-47 % **!**) | 35.19 s (download: 1.58 s, 84.2 MiB) (-44 % **!**) | 56.79 s (download: 2.26 s, 138.6 MiB) (-42 % **!**) | 53.38 s (download: 2.17 s, 133.1 MiB) (-43 % **!**) |
-| warm | before | 1.05 s | 1.68 s | 2.99 s | 5.18 s | 9.64 s | 15.67 s | 15.19 s |
-| | after | 0.59 s (-44 % **!**) | 1.26 s (-25 %) | 1.68 s (-44 % **!**) | 3.01 s (-42 % **!**) | 5.70 s (-41 % **!**) | 9.51 s (-39 % **!**) | 9.21 s (-39 % **!**) |
-| first run after restart | before | 1.39 s | 1.92 s | 3.27 s | 5.69 s | 10.45 s | 16.67 s | 16.50 s |
-| | after | 0.72 s (-48 % **!**) | 1.50 s (-22 %) | 1.91 s (-42 % **!**) | 3.44 s (-39 % **!**) | 6.14 s (-41 % **!**) | 10.38 s (-38 % **!**) | 10.27 s (-38 % **!**) |
-| repeated after restart | before | 1.26 s | 1.68 s | 3.11 s | 5.15 s | 9.63 s | 15.66 s | 15.24 s |
-| | after | 0.59 s (-53 % **!**) | 1.16 s (-31 %) | 1.67 s (-46 % **!**) | 2.89 s (-44 % **!**) | 5.68 s (-41 % **!**) | 9.53 s (-39 % **!**) | 9.20 s (-40 % **!**) |
+| first run, including download | before | 3.47 s (download: 0.54 s, 6.5 MiB) | 5.82 s (download: 0.38 s, 11.6 MiB) | 9.67 s (download: 0.55 s, 21.6 MiB) | 17.92 s (download: 0.89 s, 41.9 MiB) | 35.19 s (download: 1.58 s, 84.2 MiB) | 56.79 s (download: 2.26 s, 138.6 MiB) | 53.38 s (download: 2.17 s, 133.1 MiB) |
+| | after | 4.12 s (download: 0.32 s, 6.5 MiB) (+19 %) | 8.02 s (download: 0.33 s, 11.6 MiB) (+38 % **!**) | 12.50 s (download: 0.58 s, 21.6 MiB) (+29 %) | 23.61 s (download: 0.72 s, 41.9 MiB) (+32 %) | 46.05 s (download: 1.41 s, 84.2 MiB) (+31 %) | 72.96 s (download: 2.11 s, 138.6 MiB) (+28 %) | 70.44 s (download: 2.11 s, 133.1 MiB) (+32 %) |
+| warm | before | 0.59 s | 1.26 s | 1.68 s | 3.01 s | 5.70 s | 9.51 s | 9.21 s |
+| | after | 0.76 s (+29 %) | 1.26 s | 2.16 s (+29 %) | 3.85 s (+28 %) | 7.26 s (+27 %) | 11.81 s (+24 %) | 11.43 s (+24 %) |
+| first run after restart | before | 0.72 s | 1.50 s | 1.91 s | 3.44 s | 6.14 s | 10.38 s | 10.27 s |
+| | after | 0.95 s (+33 %) | 1.41 s (-6 %) | 2.37 s (+24 %) | 4.25 s (+23 %) | 7.78 s (+27 %) | 12.68 s (+22 %) | 12.45 s (+21 %) |
+| repeated after restart | before | 0.59 s | 1.16 s | 1.67 s | 2.89 s | 5.68 s | 9.53 s | 9.20 s |
+| | after | 0.93 s (+56 % **!**) | 1.28 s (+10 %) | 2.17 s (+29 %) | 3.82 s (+32 %) | 7.18 s (+27 %) | 11.83 s (+24 %) | 11.37 s (+24 %) |
 
 | by stage | | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
-| key load | before | 0.05 s | 0.07 s | 0.12 s | 0.21 s | 0.40 s | 0.65 s | 0.61 s |
-| | after | 0.03 s | 0.08 s | 0.08 s | 0.16 s (-24 %) | 0.29 s (-28 %) | 0.46 s (-29 %) | 0.44 s (-28 %) |
+| key load | before | 0.03 s | 0.08 s | 0.08 s | 0.16 s | 0.29 s | 0.46 s | 0.44 s |
+| | after | 0.03 s | 0.05 s | 0.09 s | 0.16 s | 0.32 s | 0.50 s | 0.47 s |
 | witness | before | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s |
 | | after | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s |
-| prove | before | 1.13 s | 1.64 s | 2.94 s | 5.13 s | 9.58 s | 15.60 s | 15.15 s |
-| | after | 0.55 s (-51 % **!**) | 1.21 s (-26 %) | 1.64 s (-44 % **!**) | 2.96 s (-42 % **!**) | 5.65 s (-41 % **!**) | 9.48 s (-39 % **!**) | 9.18 s (-39 % **!**) |
+| prove | before | 0.55 s | 1.21 s | 1.64 s | 2.96 s | 5.65 s | 9.48 s | 9.18 s |
+| | after | 0.76 s (+38 % **!**) | 1.23 s | 2.12 s (+30 %) | 3.81 s (+29 %) | 7.16 s (+27 %) | 11.74 s (+24 %) | 11.45 s (+25 %) |
 
-### Proof, last 16 commits
+### Proof, last 17 commits
 
 | commit | date | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
+| [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) | 2026-11-30 | 0.76 s | 1.23 s | 2.12 s | 3.81 s | 7.16 s | 11.74 s | 11.45 s |
 | [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) | 2026-11-29 | 0.55 s | 1.21 s | 1.64 s | 2.96 s | 5.65 s | 9.48 s | 9.18 s |
 | [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) | 2026-11-29 | 1.13 s | 1.64 s | 2.94 s | 5.13 s | 9.58 s | 15.60 s | 15.15 s |
 | [`a8325b6`](https://github.com/Tejanadh/ciphra/commit/a8325b6127d0ae12037d1fb0a06b0c8658fa21e7) | 2026-11-29 | 1.11 s | 1.45 s | 2.66 s | 4.69 s | 8.74 s | 14.16 s | 13.92 s |
@@ -47,10 +48,11 @@ Written by CI after every push to `main` (`scripts/proof-timing-history.mjs` on 
 | [`7a9f36d`](https://github.com/Tejanadh/ciphra/commit/7a9f36d68f557f9d701577049f1a2e15a5481239) | 2026-11-24 | 0.69 s | 1.24 s | 2.10 s | 3.77 s | 7.16 s | 11.86 s | 11.36 s |
 | [`a1d0355`](https://github.com/Tejanadh/ciphra/commit/a1d03555e6efd27eae68e9d6a1c8365cb1a9f382) | 2026-11-23 | 1.40 s | 2.44 s | 4.31 s | 7.74 s | 14.40 s | 23.40 s | 22.99 s |
 
-### First run after a restart, last 16 commits
+### First run after a restart, last 17 commits
 
 | commit | date | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
+| [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) | 2026-11-30 | 0.95 s | 1.41 s | 2.37 s | 4.25 s | 7.78 s | 12.68 s | 12.45 s |
 | [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) | 2026-11-29 | 0.72 s | 1.50 s | 1.91 s | 3.44 s | 6.14 s | 10.38 s | 10.27 s |
 | [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) | 2026-11-29 | 1.39 s | 1.92 s | 3.27 s | 5.69 s | 10.45 s | 16.67 s | 16.50 s |
 | [`a8325b6`](https://github.com/Tejanadh/ciphra/commit/a8325b6127d0ae12037d1fb0a06b0c8658fa21e7) | 2026-11-29 | 1.32 s | 1.71 s | 2.97 s | 5.22 s | 9.57 s | 15.44 s | 15.19 s |
@@ -70,32 +72,33 @@ Written by CI after every push to `main` (`scripts/proof-timing-history.mjs` on 
 
 ## macOS arm64, Apple M1 (Virtual), 7 GiB, 3 threads, Chrome 158
 
-**Before:** [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) of 2026-11-29. **After:** [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) of 2026-11-29.
+**Before:** [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) of 2026-11-29. **After:** [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) of 2026-11-30.
 
 | by scenario | | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
-| first run, including download | before | 13.78 s (download: 1.86 s, 6.5 MiB) | 9.48 s (download: 2.04 s, 11.6 MiB) | 26.25 s (download: 9.86 s, 21.6 MiB) | 42.64 s (download: 11.12 s, 41.9 MiB) | 77.79 s (download: 14.20 s, 84.2 MiB) | 122.96 s (download: 23.16 s, 138.6 MiB) | 109.75 s (download: 14.81 s, 133.1 MiB) |
-| | after | 14.16 s (download: 9.00 s, 6.5 MiB) (+3 %) | 11.16 s (download: 1.12 s, 11.6 MiB) (+18 %) | 27.50 s (download: 9.43 s, 21.6 MiB) (+5 %) | 38.49 s (download: 13.91 s, 41.9 MiB) (-10 %) | 62.94 s (download: 11.67 s, 84.2 MiB) (-19 %) | 112.63 s (download: 17.70 s, 138.6 MiB) (-8 %) | 99.67 s (download: 13.57 s, 133.1 MiB) (-9 %) |
-| warm | before | 0.60 s | 0.42 s | 0.72 s | 0.97 s | 1.78 s | 4.20 s | 3.38 s |
-| | after | 0.31 s (-48 % **!**) | 0.40 s | 0.72 s | 0.94 s | 1.79 s | 2.78 s (-34 %) | 2.86 s (-16 %) |
-| first run after restart | before | 9.99 s | 8.32 s | 10.11 s | 10.89 s | 13.90 s | 19.01 s | 15.10 s |
-| | after | 9.47 s (-5 %) | 9.60 s (+15 %) | 9.42 s (-7 %) | 9.81 s (-10 %) | 9.49 s (-32 %) | 13.42 s (-29 %) | 11.13 s (-26 %) |
-| repeated after restart | before | 0.34 s | 0.51 s | 0.72 s | 1.14 s | 1.93 s | 3.34 s | 3.31 s |
-| | after | 0.31 s | 0.41 s (-20 %) | 0.70 s | 0.96 s (-16 %) | 1.68 s (-13 %) | 4.48 s (+34 %) | 2.80 s (-15 %) |
+| first run, including download | before | 14.16 s (download: 9.00 s, 6.5 MiB) | 11.16 s (download: 1.12 s, 11.6 MiB) | 27.50 s (download: 9.43 s, 21.6 MiB) | 38.49 s (download: 13.91 s, 41.9 MiB) | 62.94 s (download: 11.67 s, 84.2 MiB) | 112.63 s (download: 17.70 s, 138.6 MiB) | 99.67 s (download: 13.57 s, 133.1 MiB) |
+| | after | 10.49 s (download: 1.09 s, 6.5 MiB) (-26 %) | 9.77 s (download: 2.17 s, 11.6 MiB) (-12 %) | 13.40 s (download: 0.86 s, 21.6 MiB) (-51 % **!**) | 32.95 s (download: 7.97 s, 41.9 MiB) (-14 %) | 60.05 s (download: 11.58 s, 84.2 MiB) (-5 %) | 101.97 s (download: 18.86 s, 138.6 MiB) (-9 %) | 107.80 s (download: 14.23 s, 133.1 MiB) (+8 %) |
+| warm | before | 0.31 s | 0.40 s | 0.72 s | 0.94 s | 1.79 s | 2.78 s | 2.86 s |
+| | after | 0.28 s | 0.40 s | 0.64 s (-11 %) | 1.00 s (+7 %) | 1.69 s (-6 %) | 2.82 s | 2.90 s |
+| first run after restart | before | 9.47 s | 9.60 s | 9.42 s | 9.81 s | 9.49 s | 13.42 s | 11.13 s |
+| | after | 8.45 s (-11 %) | 7.59 s (-21 %) | 7.54 s (-20 %) | 10.00 s (+2 %) | 11.29 s (+19 %) | 14.35 s (+7 %) | 11.58 s (+4 %) |
+| repeated after restart | before | 0.31 s | 0.41 s | 0.70 s | 0.96 s | 1.68 s | 4.48 s | 2.80 s |
+| | after | 0.33 s | 0.38 s | 0.65 s (-7 %) | 0.98 s | 1.71 s | 3.21 s (-28 %) | 2.68 s (-4 %) |
 
 | by stage | | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
-| key load | before | 0.10 s | 0.11 s | 0.19 s | 0.29 s | 0.69 s | 1.34 s | 1.65 s |
-| | after | 0.05 s (-50 % **!**) | 0.16 s (+45 % **!**) | 0.12 s (-37 % **!**) | 0.25 s | 0.88 s (+28 %) | 1.86 s (+39 % **!**) | 1.16 s (-30 %) |
+| key load | before | 0.05 s | 0.16 s | 0.12 s | 0.25 s | 0.88 s | 1.86 s | 1.16 s |
+| | after | 0.06 s | 0.09 s (-44 % **!**) | 0.17 s (+42 % **!**) | 0.26 s | 0.47 s (-47 % **!**) | 1.40 s (-25 %) | 1.04 s (-10 %) |
 | witness | before | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s |
 | | after | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s |
-| prove | before | 0.35 s | 0.40 s | 0.65 s | 1.03 s | 1.94 s | 3.68 s | 3.53 s |
-| | after | 0.28 s (-21 %) | 0.36 s | 0.65 s | 0.92 s (-10 %) | 1.68 s (-14 %) | 3.90 s (+6 %) | 3.18 s (-10 %) |
+| prove | before | 0.28 s | 0.36 s | 0.65 s | 0.92 s | 1.68 s | 3.90 s | 3.18 s |
+| | after | 0.26 s | 0.34 s | 0.60 s (-8 %) | 0.93 s | 1.64 s | 3.18 s (-18 %) | 3.10 s (-3 %) |
 
-### Proof, last 16 commits
+### Proof, last 17 commits
 
 | commit | date | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
+| [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) | 2026-11-30 | 0.26 s | 0.34 s | 0.60 s | 0.93 s | 1.64 s | 3.18 s | 3.10 s |
 | [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) | 2026-11-29 | 0.28 s | 0.36 s | 0.65 s | 0.92 s | 1.68 s | 3.90 s | 3.18 s |
 | [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) | 2026-11-29 | 0.35 s | 0.40 s | 0.65 s | 1.03 s | 1.94 s | 3.68 s | 3.53 s |
 | [`a8325b6`](https://github.com/Tejanadh/ciphra/commit/a8325b6127d0ae12037d1fb0a06b0c8658fa21e7) | 2026-11-29 | 0.29 s | 0.43 s | 0.64 s | 0.96 s | 2.02 s | 4.12 s | 3.70 s |
@@ -113,10 +116,11 @@ Written by CI after every push to `main` (`scripts/proof-timing-history.mjs` on 
 | [`7a9f36d`](https://github.com/Tejanadh/ciphra/commit/7a9f36d68f557f9d701577049f1a2e15a5481239) | 2026-11-24 | 0.25 s | 0.36 s | 0.61 s | 0.92 s | 1.82 s | 3.12 s | 2.72 s |
 | [`a1d0355`](https://github.com/Tejanadh/ciphra/commit/a1d03555e6efd27eae68e9d6a1c8365cb1a9f382) | 2026-11-23 | 0.13 s | 0.16 s | 0.27 s | 0.36 s | 0.56 s | 1.03 s | 1.01 s |
 
-### First run after a restart, last 16 commits
+### First run after a restart, last 17 commits
 
 | commit | date | 1 → 2 | 2 → 2 | 4 → 2 | 8 → 2 | 16 → 2 | 24 → 2 | merge 24 → 1 |
 |---|---|---|---|---|---|---|---|---|
+| [`c9a4863`](https://github.com/Tejanadh/ciphra/commit/c9a4863c2588f518b2fd321d2d890e010c0062fc) | 2026-11-30 | 8.45 s | 7.59 s | 7.54 s | 10.00 s | 11.29 s | 14.35 s | 11.58 s |
 | [`8b1fa32`](https://github.com/Tejanadh/ciphra/commit/8b1fa32273a7cf130e1354c349b3d98f1097c9cf) | 2026-11-29 | 9.47 s | 9.60 s | 9.42 s | 9.81 s | 9.49 s | 13.42 s | 11.13 s |
 | [`ee2239e`](https://github.com/Tejanadh/ciphra/commit/ee2239e977c33d724ee6919e0a0ffc1df9396e0d) | 2026-11-29 | 9.99 s | 8.32 s | 10.11 s | 10.89 s | 13.90 s | 19.01 s | 15.10 s |
 | [`a8325b6`](https://github.com/Tejanadh/ciphra/commit/a8325b6127d0ae12037d1fb0a06b0c8658fa21e7) | 2026-11-29 | 11.75 s | 11.90 s | 10.66 s | 11.48 s | 12.51 s | 13.32 s | 19.12 s |
