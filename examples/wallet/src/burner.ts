@@ -47,7 +47,11 @@ interface WalletAccountKey {
 /** Object Phantom and Solflare `signTransaction` serialize. Same wire bytes as `VersionedTransaction.deserialize`. */
 interface WalletSignableTransaction {
   signatures: Uint8Array[];
-  message: { staticAccountKeys: WalletAccountKey[] };
+  message: {
+    staticAccountKeys: WalletAccountKey[];
+    serialize: () => Uint8Array;
+    version: number | "legacy";
+  };
   serialize: (config?: { requireAllSignatures?: boolean; verifySignatures?: boolean }) => Uint8Array;
   serializeMessage: () => Uint8Array;
   version?: number;
@@ -343,6 +347,8 @@ function walletTransactionFromEncoded(wire: Uint8Array, tx: Transaction): Wallet
         toString: () => signer,
         toBytes: () => new Uint8Array(getAddressEncoder().encode(address(signer))),
       })),
+      serialize: () => new Uint8Array(messageBytes),
+      version: versioned ? (messageBytes[0]! & 0x7f) : "legacy",
     },
     serialize: () => new Uint8Array(wire),
     serializeMessage: () => new Uint8Array(messageBytes),
