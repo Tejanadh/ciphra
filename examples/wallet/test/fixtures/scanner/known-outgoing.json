@@ -1,0 +1,603 @@
+{
+  "address": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+  "source": "getTransaction jsonParsed maxSupportedTransactionVersion 0, mainnet, 2026-11-30. logMessages and rewards removed.",
+  "transactions": [
+    {
+      "blockTime": 1796022196,
+      "meta": {
+        "computeUnitsConsumed": 600,
+        "costUnits": 2955,
+        "err": null,
+        "fee": 31400,
+        "innerInstructions": [],
+        "postBalances": [
+          178489249835489,
+          21844455384,
+          1500000,
+          2885154239,
+          42706560,
+          1,
+          1
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          178492105008889,
+          21844455384,
+          1500000,
+          30012239,
+          42706560,
+          1,
+          1
+        ],
+        "preTokenBalances": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 475670877,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            {
+              "pubkey": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+              "signer": true,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+              "signer": true,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "HCGCPgwH961F21kzTu37vcixJP7uocESVzhsrXisP9iz",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "EiiGG5RhmVnAXfE7Hyk7mYWhVrW444MwcasqXuqkMHUJ",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "SysvarRecentB1ockHashes11111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "11111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "ComputeBudget111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            }
+          ],
+          "instructions": [
+            {
+              "parsed": {
+                "info": {
+                  "nonceAccount": "HCGCPgwH961F21kzTu37vcixJP7uocESVzhsrXisP9iz",
+                  "nonceAuthority": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+                  "recentBlockhashesSysvar": "SysvarRecentB1ockHashes11111111111111111111"
+                },
+                "type": "advanceNonce"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "parsed": {
+                "info": {
+                  "destination": "EiiGG5RhmVnAXfE7Hyk7mYWhVrW444MwcasqXuqkMHUJ",
+                  "lamports": 2855142000,
+                  "source": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU"
+                },
+                "type": "transfer"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "GLYF3m",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "3tdrkkmxgq9h",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "2Setmk7Uuj8nKF97JAuSCbkr2CCmhNT9rydRmMZpNi3t"
+        },
+        "signatures": [
+          "39a7otj3d94om9s9SzV2nD7W2pa2tk9FPQxiskuFi6A57NnhCYDKrMKy5C5Lj7FUPUc6F3r2MHi5LaNfUv5ioLL7",
+          "64PoYCg74AU55ce5QxhrCLDeskBX6GjcLcfCGksu3x4J23bUyPaev9s5aMxHCvFv3gPjVTuvstyBN7hfBhNynZq5"
+        ]
+      },
+      "transactionIndex": 5,
+      "version": "legacy"
+    },
+    {
+      "blockTime": 1796022169,
+      "meta": {
+        "computeUnitsConsumed": 600,
+        "costUnits": 2955,
+        "err": null,
+        "fee": 31400,
+        "innerInstructions": [],
+        "postBalances": [
+          178492105008889,
+          21844455384,
+          1500000,
+          4557295383,
+          42706560,
+          1,
+          1
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          178496568001289,
+          21844455384,
+          1500000,
+          94334383,
+          42706560,
+          1,
+          1
+        ],
+        "preTokenBalances": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 475670749,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            {
+              "pubkey": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+              "signer": true,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+              "signer": true,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "Ay8HLEvEeTCqy1ri6aiwAhgqJw8De7dEMhVVK94cZ6MJ",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "7Mx9t2nM1jrXVF3JGK8b79WF5nKga2DE7TvYsqikYT8x",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "SysvarRecentB1ockHashes11111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "11111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "ComputeBudget111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            }
+          ],
+          "instructions": [
+            {
+              "parsed": {
+                "info": {
+                  "nonceAccount": "Ay8HLEvEeTCqy1ri6aiwAhgqJw8De7dEMhVVK94cZ6MJ",
+                  "nonceAuthority": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+                  "recentBlockhashesSysvar": "SysvarRecentB1ockHashes11111111111111111111"
+                },
+                "type": "advanceNonce"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "parsed": {
+                "info": {
+                  "destination": "7Mx9t2nM1jrXVF3JGK8b79WF5nKga2DE7TvYsqikYT8x",
+                  "lamports": 4462961000,
+                  "source": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU"
+                },
+                "type": "transfer"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "GLYF3m",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "3tdrkkmxgq9h",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "HJ4pxBLdEbpU5Fp3ApNTXAUKLFJWk58eUZh5t1RFpLEQ"
+        },
+        "signatures": [
+          "3Jhg4EVEJT8PuGQshnrpBAuvA3udBnzgMxa6haTbnMfEwHDxXoTX9GWkNFoyWvA4rtNvn5muVxuK6V6wgyqhDWvK",
+          "qCeLyAEzPb8SThySGvC5CUVKn5w1TqKTLyuLs6Sm94yuFdpP2yPm3v77G79CDLL44E9c16AfXh5xCyhahrdxF5o"
+        ]
+      },
+      "transactionIndex": 78,
+      "version": "legacy"
+    },
+    {
+      "blockTime": 1796022169,
+      "meta": {
+        "computeUnitsConsumed": 600,
+        "costUnits": 2955,
+        "err": null,
+        "fee": 31400,
+        "innerInstructions": [],
+        "postBalances": [
+          178496568001289,
+          21844455384,
+          1447680,
+          4845837000,
+          42706560,
+          1,
+          1
+        ],
+        "postTokenBalances": [],
+        "preBalances": [
+          178497238319689,
+          21844455384,
+          1447680,
+          4175550000,
+          42706560,
+          1,
+          1
+        ],
+        "preTokenBalances": [],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 475670748,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            {
+              "pubkey": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+              "signer": true,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+              "signer": true,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "3pGctV7Nbq4kpRvngMP5R454WE3FpKP7uWu5nJLTstE1",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "4PNoBEoSzaRojm1qMKP7z8U2nGHBNRhvbq5s8rbQJbak",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "SysvarRecentB1ockHashes11111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "11111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "ComputeBudget111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            }
+          ],
+          "instructions": [
+            {
+              "parsed": {
+                "info": {
+                  "nonceAccount": "3pGctV7Nbq4kpRvngMP5R454WE3FpKP7uWu5nJLTstE1",
+                  "nonceAuthority": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+                  "recentBlockhashesSysvar": "SysvarRecentB1ockHashes11111111111111111111"
+                },
+                "type": "advanceNonce"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "parsed": {
+                "info": {
+                  "destination": "4PNoBEoSzaRojm1qMKP7z8U2nGHBNRhvbq5s8rbQJbak",
+                  "lamports": 670287000,
+                  "source": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU"
+                },
+                "type": "transfer"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "GLYF3m",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "3tdrkkmxgq9h",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "CLagcDpKdRTN6tFKuXDZj6FgK26eMUijP6rkSTpp8fWs"
+        },
+        "signatures": [
+          "3CHBHA5Zv9ZRXYZ8x2DwLHjSXLvmVM8FB24Y96NwMkbR4SyoeFXp7P3ejmcoc8edHz4N4Lj1TwHoesCSgPEnXhSV",
+          "5JPiWvp7kkXHiaCZK9cq8oXotJSBtpZ6tZgF3Cv6Phgg4HrzGn39eokzbpUNuPjyjKDTazHcM6iJsag8R78tDzvN"
+        ]
+      },
+      "transactionIndex": 413,
+      "version": "legacy"
+    },
+    {
+      "blockTime": 1796022168,
+      "meta": {
+        "computeUnitsConsumed": 555,
+        "costUnits": 3234,
+        "err": null,
+        "fee": 10206,
+        "innerInstructions": [],
+        "postBalances": [
+          178497238319689,
+          21844455384,
+          1500000,
+          2039294,
+          2039280,
+          42706560,
+          563551958138,
+          1,
+          240230698,
+          1
+        ],
+        "postTokenBalances": [
+          {
+            "accountIndex": 3,
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "owner": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+            "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "uiTokenAmount": {
+              "amount": "2084244992677",
+              "decimals": 6,
+              "uiAmount": 2084244.992677,
+              "uiAmountString": "2084244.992677"
+            }
+          },
+          {
+            "accountIndex": 4,
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "owner": "CTKwGXgLVDeukegehMTuDqP5yeUSTDqjpeJyfpEeM72G",
+            "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "uiTokenAmount": {
+              "amount": "127070273",
+              "decimals": 6,
+              "uiAmount": 127.070273,
+              "uiAmountString": "127.070273"
+            }
+          }
+        ],
+        "preBalances": [
+          178497238329895,
+          21844455384,
+          1500000,
+          2039294,
+          2039280,
+          42706560,
+          563551958138,
+          1,
+          240230698,
+          1
+        ],
+        "preTokenBalances": [
+          {
+            "accountIndex": 3,
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "owner": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+            "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "uiTokenAmount": {
+              "amount": "2084372052950",
+              "decimals": 6,
+              "uiAmount": 2084372.05295,
+              "uiAmountString": "2084372.05295"
+            }
+          },
+          {
+            "accountIndex": 4,
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+            "owner": "CTKwGXgLVDeukegehMTuDqP5yeUSTDqjpeJyfpEeM72G",
+            "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            "uiTokenAmount": {
+              "amount": "10000",
+              "decimals": 6,
+              "uiAmount": 0.01,
+              "uiAmountString": "0.01"
+            }
+          }
+        ],
+        "status": {
+          "Ok": null
+        }
+      },
+      "slot": 475670743,
+      "transaction": {
+        "message": {
+          "accountKeys": [
+            {
+              "pubkey": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+              "signer": true,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+              "signer": true,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "GJmPvsGStDAFy3Lj9yTCtoVgttbuKbBkxreG3HpiEJrb",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "6MwsB1hvNeVV85mmpSHavUtgSLuBLG52kos5oJZYGXTh",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "FkxzVLNxgv37fjC6uommEVQ1rPRyACKUsRabfs1Cozdj",
+              "signer": false,
+              "source": "transaction",
+              "writable": true
+            },
+            {
+              "pubkey": "SysvarRecentB1ockHashes11111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "11111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            },
+            {
+              "pubkey": "ComputeBudget111111111111111111111111111111",
+              "signer": false,
+              "source": "transaction",
+              "writable": false
+            }
+          ],
+          "instructions": [
+            {
+              "parsed": {
+                "info": {
+                  "nonceAccount": "GJmPvsGStDAFy3Lj9yTCtoVgttbuKbBkxreG3HpiEJrb",
+                  "nonceAuthority": "EbsUZEFAU23Z2SgAymFtU2hADLiyNLzaPLKiJfvpKnE7",
+                  "recentBlockhashesSysvar": "SysvarRecentB1ockHashes11111111111111111111"
+                },
+                "type": "advanceNonce"
+              },
+              "program": "system",
+              "programId": "11111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "parsed": {
+                "info": {
+                  "authority": "Biw4eeaiYYYq6xSqEd7GzdwsrrndxA8mqdxfAtG3PTUU",
+                  "destination": "FkxzVLNxgv37fjC6uommEVQ1rPRyACKUsRabfs1Cozdj",
+                  "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+                  "source": "6MwsB1hvNeVV85mmpSHavUtgSLuBLG52kos5oJZYGXTh",
+                  "tokenAmount": {
+                    "amount": "127060273",
+                    "decimals": 6,
+                    "uiAmount": 127.060273,
+                    "uiAmountString": "127.060273"
+                  }
+                },
+                "type": "transferChecked"
+              },
+              "program": "spl-token",
+              "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "LagYCX",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            },
+            {
+              "accounts": [],
+              "data": "3Dzs76jLHThR",
+              "programId": "ComputeBudget111111111111111111111111111111",
+              "stackHeight": 1
+            }
+          ],
+          "recentBlockhash": "fmZX5r9wo6Br82A8sy8Y1RStn9znnvRd222Xn1vYntD"
+        },
+        "signatures": [
+          "mvFfedwcmqUXTbTDS6UPfEQVyoi51xRkmUERRjY2Z1aApW4QezHG537G5grsmvDNTHu9vJfeRhyrGoUuWS85e4v",
+          "SBzwJVir2zSJY4cjW5DpdCnqnYhyBCnyfAwLVnghQW4Tz77Gm1KeDqA7zcronxbZpQP1XbiBqxdAgBg5n1WTkyf"
+        ]
+      },
+      "transactionIndex": 100,
+      "version": "legacy"
+    }
+  ]
+}

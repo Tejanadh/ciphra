@@ -34,9 +34,16 @@ import {
   type WalletType,
 } from "./burner.js";
 import {
+  createFetchRpc,
+  DEVNET_USDC_MINT as DEFAULT_DEVNET_USDC_MINT,
+  formatBaseUnits,
+  formatBlockTime,
+  MAINNET_USDC_MINT,
+  PUBLIC_DEVNET_RPC,
   scanWalletExposure,
+  solscanTxUrl,
   type ExposureScanResult,
-  SAMPLE_DAO_TREASURY,
+  type ScannerNetwork,
 } from "./scanner.js";
 import {
   ASSETS,
@@ -347,8 +354,8 @@ export function App(): React.ReactElement {
   const [sessionEpoch, setSessionEpoch] = useState(0);
   const activeWalletInfo = getActiveWalletInfo(session?.signer?.address);
 
-  // On-Chain Treasury Leak Scanner state
-  const [scannerInput, setScannerInput] = useState(SAMPLE_DAO_TREASURY);
+  const [scannerInput, setScannerInput] = useState("");
+  const [scannerNetwork, setScannerNetwork] = useState<ScannerNetwork>("devnet");
   const [scannerLoading, setScannerLoading] = useState(false);
   const [scannerResult, setScannerResult] = useState<ExposureScanResult | null>(null);
   const [scannerError, setScannerError] = useState("");
@@ -376,16 +383,26 @@ export function App(): React.ReactElement {
     location.reload();
   };
 
-  const handleScanExposure = async (addrToScan?: string) => {
-    const target = addrToScan || scannerInput;
-    if (!target.trim()) return;
+  const selectScannerNetwork = (network: ScannerNetwork) => {
+    setScannerNetwork(network);
+    setScannerResult(null);
+    setScannerError("");
+  };
+
+  const handleScanExposure = async () => {
+    const target = scannerInput.trim();
+    if (!target) return;
     setScannerLoading(true);
     setScannerError("");
+    setScannerResult(null);
     try {
-      const res = await scanWalletExposure(target.trim(), endpoints.solanaRpcUrl);
-      setScannerResult(res);
-    } catch (err: any) {
-      setScannerError(err?.message || "Failed to scan wallet exposure.");
+      const usdcMint = scannerNetwork === "devnet" ? String(DEVNET_USDC_MINT ?? DEFAULT_DEVNET_USDC_MINT) : MAINNET_USDC_MINT;
+      const rpc = scannerNetwork === "devnet"
+        ? createFetchRpc({ kind: "url", url: PUBLIC_DEVNET_RPC })
+        : createFetchRpc({ kind: "proxy" });
+      setScannerResult(await scanWalletExposure(target, { network: scannerNetwork, usdcMint, rpc }));
+    } catch (err: unknown) {
+      setScannerError(err instanceof Error ? err.message : "Scan failed.");
     } finally {
       setScannerLoading(false);
     }
@@ -734,50 +751,38 @@ export function App(): React.ReactElement {
 
         <section className="hero-section" style={{ paddingTop: 0 }}>
 
-          {/* ========================================================
-              VIRAL ON-CHAIN TREASURY LEAK SCANNER
-              ======================================================== */}
-          <div className="scanner-container">
+          <div className="scanner-container" id="treasury-scan">
             <div className="scanner-header">
               <div>
                 <div className="scanner-badge-row">
-                  <div className="scanner-live-tag">
-                    <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#EF4444" }} />
-                    LIVE ON-CHAIN AUDIT ENGINE
+                  <div className="scanner-live-tag" style={{ background: "transparent", borderColor: "rgba(255,255,255,0.2)", color: "var(--text-secondary)" }}>
+                    {scannerResult == null
+                      ? "public data, last 100 transactions"
+                      : scannerResult.partial
+                        ? `scanned ${scannerResult.transactionsRead} of ${scannerResult.signaturesFetched} transactions`
+                        : `public data, last ${scannerResult.signaturesFetched} transactions`}
                   </div>
-                  <span style={{ fontSize: "0.725rem", color: "var(--text-secondary)" }}>
-                    Powered by Helius RPC & Solana Privacy Rings
-                  </span>
                 </div>
                 <h2 style={{ fontSize: "1.35rem", fontWeight: 800, marginTop: "0.2rem", letterSpacing: "-0.02em" }}>
-                  Check Your Wallet's Burn-Rate Exposure
+                  Outgoing SOL and USDC
                 </h2>
                 <p className="muted" style={{ fontSize: "0.825rem", marginTop: "0.2rem" }}>
-                  Standard Solana transfers leak your exact monthly OPEX, runway, contractor bonuses, and team salary tiers to public scrapers.
+                  Counts system transfers and USDC transfers sent by this address in that window. Inbound transfers are ignored. Devnet uses the public RPC. Mainnet uses /api/rpc.
                 </p>
               </div>
-
-              <button
-                type="button"
-                className="btn btn-outline-emerald btn-sm"
-                onClick={() => {
-                  setScannerInput(SAMPLE_DAO_TREASURY);
-                  void handleScanExposure(SAMPLE_DAO_TREASURY);
-                }}
-                title="Populate and analyze our real active Devnet treasury account"
-              >
-                ⚡ Scan Sample DAO Treasury
-              </button>
+              <div className="view-toggle-pill" role="group" aria-label="Network">
+                <button type="button" className={`view-toggle-btn ${scannerNetwork === "devnet" ? "active" : ""}`} aria-pressed={scannerNetwork === "devnet"} onClick={() => selectScannerNetwork("devnet")}>Devnet</button>
+                <button type="button" className={`view-toggle-btn ${scannerNetwork === "mainnet" ? "active" : ""}`} aria-pressed={scannerNetwork === "mainnet"} onClick={() => selectScannerNetwork("mainnet")}>Mainnet</button>
+              </div>
             </div>
 
-            {/* Address Input & Scan Trigger */}
             <div className="scanner-search-box">
               <input
                 className="scanner-input"
                 type="text"
-                placeholder="Enter Solana Treasury / Payroll Address (e.g. CochBy…HQ1)"
+                placeholder="Solana address"
                 value={scannerInput}
-                onChange={(e) => setScannerInput(e.target.value)}
+                onChange={(event) => setScannerInput(event.target.value)}
               />
               <button
                 type="button"
@@ -785,154 +790,82 @@ export function App(): React.ReactElement {
                 disabled={scannerLoading || !scannerInput.trim()}
                 onClick={() => void handleScanExposure()}
               >
-                {scannerLoading ? "Analyzing On-Chain History…" : "🔍 Scan Exposure"}
+                {scannerLoading ? "Reading transactions…" : "Scan"}
               </button>
             </div>
 
             {scannerError && (
-              <div style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", borderRadius: "0.5rem", padding: "0.75rem 1rem", marginBottom: "1.25rem", color: "#FCA5A5", fontSize: "0.85rem" }}>
+              <div role="alert" style={{ background: "rgba(239, 68, 68, 0.1)", border: "1px solid rgba(239, 68, 68, 0.3)", borderRadius: "0.5rem", padding: "0.75rem 1rem", marginBottom: "1.25rem", color: "#FCA5A5", fontSize: "0.85rem" }}>
                 {scannerError}
               </div>
             )}
 
             {scannerLoading && (
               <div style={{ textAlign: "center", padding: "2.5rem 1rem" }}>
-                <div className="spinner" style={{ width: "2rem", height: "2rem", marginBottom: "0.75rem", borderTopColor: "#EF4444" }} />
-                <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>Querying Solana RPC for public signatures and balance…</div>
-                <div className="muted" style={{ fontSize: "0.775rem" }}>Reconstructing public transfer graph, timing intervals, and contractor memo tags</div>
+                <div className="spinner" style={{ width: "2rem", height: "2rem", marginBottom: "0.75rem" }} />
+                <div style={{ fontSize: "0.9rem", fontWeight: 600 }}>Reading signatures and transactions.</div>
               </div>
             )}
 
-            {/* Results Display */}
             {!scannerLoading && scannerResult && (
               <div>
-                {/* Vulnerability Banner */}
-                <div style={{
-                  background: scannerResult.riskScore === "CRITICAL" ? "rgba(239, 68, 68, 0.12)" : "rgba(245, 158, 11, 0.12)",
-                  border: `1px solid ${scannerResult.riskScore === "CRITICAL" ? "rgba(239, 68, 68, 0.35)" : "rgba(245, 158, 11, 0.35)"}`,
-                  borderRadius: "0.625rem",
-                  padding: "0.85rem 1.15rem",
-                  marginBottom: "1.25rem",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: "0.75rem",
-                }}>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
-                      <span style={{ fontSize: "1rem" }}>🚨</span>
-                      <strong style={{ color: scannerResult.riskScore === "CRITICAL" ? "#FCA5A5" : "#FDE68A", fontSize: "0.9rem" }}>
-                        RISK LEVEL: {scannerResult.riskScore} BURN-RATE LEAKAGE
-                      </strong>
-                    </div>
-                    <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                      {scannerResult.leakSummary}
-                    </div>
+                <div style={{ marginBottom: "1.25rem" }}>
+                  <strong>Risk: {scannerResult.risk}</strong>
+                  <div className="muted" style={{ fontSize: "0.8rem", marginTop: "0.25rem" }}>
+                    {scannerResult.notice ?? "HIGH means one recipient has 3 or more payments whose gaps stay within 50% of that recipient's median gap. Anything else with outgoing transfers is LOW."}
                   </div>
-                  <span className="mono" style={{ fontSize: "0.75rem", background: "rgba(0,0,0,0.3)", padding: "0.25rem 0.5rem", borderRadius: "0.25rem", color: "var(--text-secondary)" }}>
-                    Target: {scannerResult.address.slice(0, 6)}…{scannerResult.address.slice(-6)}
-                  </span>
+                  <div className="mono" style={{ fontSize: "0.75rem", marginTop: "0.35rem" }}>{scannerResult.address}</div>
+                  {scannerResult.partial && (
+                    <div>scanned {scannerResult.transactionsRead} of {scannerResult.signaturesFetched} transactions</div>
+                  )}
+                  {scannerResult.failedTransactions > 0 && (
+                    <div className="muted" style={{ fontSize: "0.75rem" }}>{scannerResult.failedTransactions} failed transactions ignored.</div>
+                  )}
                 </div>
 
-                {/* 3 Metrics Cards */}
                 <div className="scanner-metric-grid">
                   <div className="scanner-metric-card">
-                    <div className="scanner-metric-label">Exposed Outgoing Volume</div>
-                    <div className="scanner-metric-val" style={{ color: "#F87171" }}>
-                      {scannerResult.exposedVolumeSol} SOL
-                    </div>
-                    <div className="muted" style={{ fontSize: "0.725rem", marginTop: "0.2rem" }}>
-                      {scannerResult.exposedVolumeUsdc > 0 ? `+ ${scannerResult.exposedVolumeUsdc.toLocaleString()} USDC Leaked` : "Standard Public Transfers"}
-                    </div>
+                    <div className="scanner-metric-label">SOL out</div>
+                    <div className="scanner-metric-val">{formatBaseUnits(scannerResult.solOutLamports, 9)} SOL</div>
                   </div>
-
                   <div className="scanner-metric-card">
-                    <div className="scanner-metric-label">Contractor Wallets Scraped</div>
-                    <div className="scanner-metric-val" style={{ color: "#FBBF24" }}>
-                      {scannerResult.recipientCount} Recipients
-                    </div>
-                    <div className="muted" style={{ fontSize: "0.725rem", marginTop: "0.2rem" }}>
-                      Salary hierarchy indexable on Solscan
-                    </div>
+                    <div className="scanner-metric-label">USDC out</div>
+                    <div className="scanner-metric-val">{formatBaseUnits(scannerResult.usdcOutBaseUnits, 6)} USDC</div>
                   </div>
-
                   <div className="scanner-metric-card">
-                    <div className="scanner-metric-label">Recurring Cadence Risk</div>
-                    <div className="scanner-metric-val" style={{ fontSize: "1.1rem", color: "#60A5FA" }}>
-                      {scannerResult.recurringCadence.includes("Bi-weekly") ? "Bi-Weekly (Sprint)" : "Monthly Recurring"}
-                    </div>
-                    <div className="muted" style={{ fontSize: "0.725rem", marginTop: "0.2rem" }}>
-                      Vulnerable to temporal graph clustering
-                    </div>
+                    <div className="scanner-metric-label">Cadence</div>
+                    <div className="scanner-metric-val" style={{ fontSize: "1.1rem" }}>{scannerResult.cadence}</div>
                   </div>
                 </div>
 
-                {/* Detected Recurring Leaks Table */}
-                {scannerResult.leakedDisbursements.length > 0 && (
+                <div className="scanner-pattern-wrap">
+                  <div style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
+                    {scannerResult.uniqueRecipients.length} unique recipients
+                  </div>
+                  {scannerResult.uniqueRecipients.length === 0 ? <div className="muted">None</div> : scannerResult.uniqueRecipients.map((recipient) => (
+                    <div key={recipient} className="mono" style={{ fontSize: "0.75rem", marginBottom: "0.25rem" }}>{recipient}</div>
+                  ))}
+                </div>
+
+                {scannerResult.recentTransfers.length > 0 && (
                   <div className="scanner-pattern-wrap">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
-                      <span style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-secondary)" }}>
-                        Detected Recurring Public Payouts
-                      </span>
-                      <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                        Scraped from recent blocks
-                      </span>
+                    <div style={{ fontSize: "0.75rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
+                      5 most recent outgoing transfers
                     </div>
-
-                    {scannerResult.leakedDisbursements.map((d, i) => (
-                      <div key={i} className="scanner-pattern-row">
+                    {scannerResult.recentTransfers.map((transfer) => (
+                      <div key={`${transfer.signature}-${transfer.asset}-${transfer.amountBaseUnits}-${transfer.recipient ?? ""}`} className="scanner-pattern-row">
                         <div>
-                          <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>
-                            {d.role}
-                          </div>
-                          <div className="mono" style={{ fontSize: "0.725rem", color: "var(--text-secondary)" }}>
-                            To: {d.recipient}
-                          </div>
+                          <div className="mono" style={{ fontSize: "0.75rem" }}>{transfer.recipient ?? "recipient not in token balances"}</div>
+                          <div className="muted" style={{ fontSize: "0.725rem" }}>{formatBlockTime(transfer.blockTime)}</div>
                         </div>
-
                         <div style={{ textAlign: "right" }}>
-                          <div className="mono" style={{ fontWeight: 700, color: "#F87171" }}>
-                            {d.amount}
-                          </div>
-                          <a
-                            href={`https://solscan.io/tx/${d.txSignature}?cluster=devnet`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="mono"
-                            style={{ fontSize: "0.725rem", color: "var(--cyan-primary)", textDecoration: "none" }}
-                          >
-                            Block #{d.slot} ↗
-                          </a>
+                          <div className="mono">{transfer.asset === "SOL" ? `${formatBaseUnits(transfer.amountBaseUnits, 9)} SOL` : `${formatBaseUnits(transfer.amountBaseUnits, 6)} USDC`}</div>
+                          <a href={solscanTxUrl(transfer.signature, scannerResult.network)} target="_blank" rel="noreferrer" className="mono" style={{ fontSize: "0.725rem" }}>{transfer.signature.slice(0, 8)}…</a>
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
-
-                {/* 1-Click Viral CTA */}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "rgba(16, 185, 129, 0.08)", border: "1px solid rgba(16, 185, 129, 0.25)", borderRadius: "0.625rem", padding: "1rem 1.25rem", flexWrap: "wrap", gap: "1rem" }}>
-                  <div>
-                    <div style={{ fontWeight: 700, color: "#34D399", fontSize: "0.95rem" }}>
-                      Defeat On-Chain Burn Rate Leaks with Ciphra
-                    </div>
-                    <div className="muted" style={{ fontSize: "0.8rem" }}>
-                      One payroll transaction sends at most 14 contractors plus the protocol fee (15 payments) through buildMultiTransferTransaction.
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ whiteSpace: "nowrap", padding: "0.7rem 1.4rem" }}
-                    onClick={() => {
-                      setViewMode("app");
-                      setActiveTab("payroll");
-                    }}
-                  >
-                    Shield These Payouts with Ciphra →
-                  </button>
-                </div>
               </div>
             )}
           </div>
@@ -945,7 +878,7 @@ export function App(): React.ReactElement {
                   On-Chain Privacy Architecture
                 </span>
                 <h3 style={{ fontSize: "1rem", fontWeight: 700, marginTop: "0.15rem" }}>
-                  {heroComparison === "public" ? "Standard Solana Transfer (Publicly Scraped)" : "Ciphra Shielded Proof (Encrypted UTXO)"}
+                  {heroComparison === "public" ? "Standard Solana transfer" : "Ciphra shielded proof"}
                 </h3>
               </div>
 
@@ -970,25 +903,9 @@ export function App(): React.ReactElement {
             <div className="comparison-body">
               {heroComparison === "public" ? (
                 <div>
-                  <div style={{ background: "rgba(239, 68, 68, 0.08)", border: "1px solid rgba(239, 68, 68, 0.25)", padding: "0.75rem 1rem", borderRadius: "0.5rem", marginBottom: "1rem", fontSize: "0.8rem", color: "#FCA5A5" }}>
-                    ⚠️ <strong>Exploitation Vector:</strong> Public blockchain balances and recipient wallets are tracked by AI bots, revealing total corporate burn rate and internal payroll hierarchy.
-                  </div>
-                  <div className="comparison-row">
-                    <span style={{ color: "var(--text-secondary)" }}>Employer Treasury</span>
-                    <span style={{ color: "var(--text-primary)" }}>EmployerTreasury.sol (Balance: 245.8 SOL)</span>
-                  </div>
-                  <div className="comparison-row">
-                    <span style={{ color: "var(--text-secondary)" }}>Disbursement #1</span>
-                    <span style={{ color: "var(--amber-primary)" }}>Alice (Lead Rust Dev): 4,500 USDC</span>
-                  </div>
-                  <div className="comparison-row">
-                    <span style={{ color: "var(--text-secondary)" }}>Disbursement #2</span>
-                    <span style={{ color: "var(--amber-primary)" }}>Bob (Senior Auditor): 8,000 USDC</span>
-                  </div>
-                  <div className="comparison-row">
-                    <span style={{ color: "var(--text-secondary)" }}>Disbursement #3</span>
-                    <span style={{ color: "var(--amber-primary)" }}>Charlie (ZK Specialist): 12,000 USDC</span>
-                  </div>
+                  <p className="muted" style={{ fontSize: "0.85rem" }}>
+                    A standard transfer records the sender, the recipient, and the amount. Those fields are public. The scanner above reads them from the chain instead of filling in examples.
+                  </p>
                 </div>
               ) : (
                 <div>
@@ -1008,8 +925,8 @@ export function App(): React.ReactElement {
                     <span className="cipher-block">0x3d02••••77ca [ENCRYPTED NOTE]</span>
                   </div>
                   <div className="comparison-row">
-                    <span style={{ color: "var(--text-secondary)" }}>Protocol Fee (0.50%)</span>
-                    <span style={{ color: "#34D399" }}>0.000022 SOL (Ciphra Protocol Vault)</span>
+                    <span style={{ color: "var(--text-secondary)" }}>Protocol fee (0.50%)</span>
+                    <span style={{ color: "#34D399" }}>A confidential output, not a public transfer</span>
                   </div>
                 </div>
               )}
@@ -1051,10 +968,10 @@ export function App(): React.ReactElement {
               <div>
                 <h3>Exposure</h3>
                 <p>
-                  A public Solana treasury already prints salaries, recipients, and cadence. Scan one address and see the leak before you shield the next run.
+                  Totals outgoing SOL and USDC from the last 100 signatures. public data, last 100 transactions.
                 </p>
               </div>
-              <button className="btn btn-secondary" type="button" onClick={() => { setScannerInput(SAMPLE_DAO_TREASURY); void handleScanExposure(SAMPLE_DAO_TREASURY); }}>
+              <button className="btn btn-secondary" type="button" onClick={() => document.getElementById("treasury-scan")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
                 Scan
               </button>
             </article>
