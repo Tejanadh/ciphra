@@ -48,6 +48,11 @@ interface WalletAccountKey {
 interface WalletSignableTransaction {
   signatures: Uint8Array[];
   message: {
+    header: {
+      numRequiredSignatures: number;
+      numReadonlySignedAccounts: number;
+      numReadonlyUnsignedAccounts: number;
+    };
     staticAccountKeys: WalletAccountKey[];
     serialize: () => Uint8Array;
     version: number | "legacy";
@@ -335,6 +340,12 @@ function signatureFromWalletResult(signed: unknown, solanaPublicKey: Address): S
 function walletTransactionFromEncoded(wire: Uint8Array, tx: Transaction): WalletSignableTransaction {
   const messageBytes = new Uint8Array(tx.messageBytes);
   const versioned = messageBytes.length > 0 && (messageBytes[0]! & 0x80) !== 0;
+  const headerOffset = versioned ? 1 : 0;
+  const header = {
+    numRequiredSignatures: messageBytes[headerOffset] ?? 0,
+    numReadonlySignedAccounts: messageBytes[headerOffset + 1] ?? 0,
+    numReadonlyUnsignedAccounts: messageBytes[headerOffset + 2] ?? 0,
+  };
   const signers = Object.keys(tx.signatures);
   const walletTx: WalletSignableTransaction = {
     signatures: signers.map((signer) => {
@@ -342,6 +353,7 @@ function walletTransactionFromEncoded(wire: Uint8Array, tx: Transaction): Wallet
       return existing ? new Uint8Array(existing) : new Uint8Array(64);
     }),
     message: {
+      header,
       staticAccountKeys: signers.map((signer) => ({
         toBase58: () => signer,
         toString: () => signer,
@@ -368,22 +380,6 @@ function partialSigner(solanaPublicKey: Address, provider: BrowserWalletProvider
     address: solanaPublicKey,
     async signTransactions(transactions): Promise<readonly SignatureDictionary[]> {
       const wires = transactions.map((tx) => new Uint8Array(getTransactionEncoder().encode(tx)));
-      const walletTxs = transactions.map((tx, index) => walletTransactionFromEncoded(wires[index]!, tx));
-      if (typeof provider.signTransaction === "function") {
-        const signed: SignatureDictionary[] = [];
-        for (const walletTx of walletTxs) {
-          const result = await provider.signTransaction(walletTx);
-          signed.push({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) });
-        }
-        return signed;
-      }
-      if (typeof provider.signAllTransactions === "function") {
-        const results = await provider.signAllTransactions(walletTxs);
-        if (results.length !== transactions.length) {
-          throw new Error("Wallet signAllTransactions did not return one signed transaction per input.");
-        }
-        return results.map((result) => ({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) }));
-      }
       const signStandard = walletStandardSignTransaction(provider);
       if (signStandard !== null) {
         const publicKey = new Uint8Array(getAddressEncoder().encode(solanaPublicKey));
@@ -399,6 +395,22 @@ function partialSigner(solanaPublicKey: Address, provider: BrowserWalletProvider
         return outputs.map((output) => ({
           [solanaPublicKey]: signatureFromWalletResult(output, solanaPublicKey),
         }));
+      }
+      const walletTxs = transactions.map((tx, index) => walletTransactionFromEncoded(wires[index]!, tx));
+      if (typeof provider.signTransaction === "function") {
+        const signed: SignatureDictionary[] = [];
+        for (const walletTx of walletTxs) {
+          const result = await provider.signTransaction(walletTx);
+          signed.push({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) });
+        }
+        return signed;
+      }
+      if (typeof provider.signAllTransactions === "function") {
+        const results = await provider.signAllTransactions(walletTxs);
+        if (results.length !== transactions.length) {
+          throw new Error("Wallet signAllTransactions did not return one signed transaction per input.");
+        }
+        return results.map((result) => ({ [solanaPublicKey]: signatureFromWalletResult(result, solanaPublicKey) }));
       }
       throw new Error("Connected wallet does not support signTransaction.");
     },
